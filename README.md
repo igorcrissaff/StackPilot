@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/igorcrissaff/StackPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/igorcrissaff/StackPilot/actions/workflows/ci.yml)
 
-Painel de controle leve para servidores domésticos (homelab) em Python, com foco em gerenciar containers e imagens Docker.
+Painel de controle leve para servidores domésticos (homelab) em Python, com foco em gerenciar containers, stacks e imagens Docker. Internamente chamado de **Peer**.
 
 ## Objetivos
 
@@ -12,7 +12,10 @@ Painel de controle leve para servidores domésticos (homelab) em Python, com foc
 - **Buscar imagens no Docker Hub e criar stacks pelo painel**: pesquisa de imagens, escolha de tag, geração de um `compose.yaml` inicial e implantação (`docker compose up -d`) direto da interface.
 - **Página Docker estilo Docker Desktop** em `/docker`, com abas "Images" (imagens locais, imagens já usadas em stacks e busca no Hub) e "Containers".
 - **Editar Docker Compose de cada container (estilo Dockge)**: visualizar e editar o arquivo `compose.yaml`/`docker-compose.yml` e variáveis `.env`, com validação de sintaxe YAML, geração automática a partir de containers existentes e ação de salvar e implantar (`docker compose up -d`).
-- **Tudo em Python**, sem Node.js/npm para o frontend, usando FastAPI + Jinja2 + HTMX + Alpine.js + Tailwind (CDN).
+- **Métricas do Host & Histórico**: monitoramento de CPU, memória RAM e disco em tempo real com gráficos históricos persistidos em SQLite e retenção configurável.
+- **Tarefas em Segundo Plano**: página dedicada para acompanhar operações longas (downloads de imagens, deploys de stacks) sem travar a navegação, com polling automático.
+- **Configurações**: página de ajustes (intervalo de métricas, retenção de histórico, etc.).
+- **Tudo em Python**, sem Node.js/npm para o frontend, usando FastAPI + Jinja2 + HTMX + Alpine.js + Tailwind (CDN) + Chart.js.
 - **Baixo consumo de recursos**, ideal para Raspberry Pi e mini PCs.
 - **Autenticação simples** de único administrador via sessão cookie assinada.
 
@@ -20,37 +23,44 @@ Painel de controle leve para servidores domésticos (homelab) em Python, com foc
 
 ```
 app/
-├── auth.py            # Verificação de credenciais e decorator de autenticação
-├── config.py          # Configuração via variáveis de ambiente (pydantic-settings)
-├── dependencies.py    # Injeção de dependências (DockerService, ComposeService)
-├── main.py            # FastAPI app, rotas de login/logout/dashboard
+├── auth.py                   # Verificação de credenciais e decorator de autenticação
+├── config.py                 # Configuração via variáveis de ambiente (pydantic-settings)
+├── dependencies.py           # Injeção de dependências (services)
+├── main.py                   # FastAPI app, rotas de login/logout/dashboard
 ├── routers/
-│   ├── containers.py  # Rotas HTMX para containers, logs e edição de compose
-│   └── docker.py      # Página /docker, busca no Hub, tags, imagens e criação de stacks
+│   ├── containers.py         # Rotas HTMX para containers, logs e edição de compose
+│   ├── docker.py             # Página /docker (abas Images/Containers), busca no Hub, tags, criação de stacks
+│   ├── metrics.py            # Métricas do host (CPU/RAM/disco), gráficos, histórico
+│   ├── settings.py           # Configurações do painel
+│   └── tasks.py              # Tarefas em segundo plano (downloads, deploys)
 ├── services/
-│   ├── compose_service.py  # Gerenciamento, validação e deploy de compose/stacks (Dockge-style)
-│   ├── docker_service.py   # Wrapper do docker-py com tratamento de erros
-│   ├── dockerhub_service.py # Cliente da API do Docker Hub (busca e tags)
-│   └── hub_cache.py        # Cache SQLite de buscas/tags e imagens já usadas
+│   ├── compose_service.py    # Gerenciamento, validação e deploy de compose/stacks (Dockge-style)
+│   ├── docker_service.py     # Wrapper do docker-py com tratamento de erros
+│   ├── dockerhub_service.py  # Cliente da API do Docker Hub (busca e tags)
+│   ├── hub_cache.py          # Cache SQLite de buscas/tags e imagens já usadas
+│   ├── metrics_service.py    # Coleta e agregação de métricas do host (psutil)
+│   ├── metrics_history.py    # Persistência e consulta de histórico de métricas (SQLite)
+│   ├── metrics_settings.py   # Configurações de métricas (intervalo, retenção)
+│   └── task_service.py       # Gerenciamento de tarefas assíncronas em background
 ├── static/
-│   └── favicon.svg
+│   ├── css/app.css
+│   ├── js/app.js, chart.min.js, datastar.js, metrics_chart.js, tailwind*
+│   └── img/ (peer-*.png, peer-icon.png)
 └── templates/
-    ├── base.html, login.html, dashboard.html, docker.html
+    ├── base.html, dashboard.html, docker.html, login.html, panel_base.html, settings.html, tasks.html
     └── partials/
-        ├── container_compose.html
-        ├── container_list.html
-        ├── container_logs.html
-        ├── create_compose.html
-        ├── create_result.html
-        ├── hub_search.html
-        ├── hub_tags.html
-        └── image_list.html
+        ├── container_compose.html, container_list.html, container_logs.html
+        ├── create_compose.html, create_result.html
+        ├── docker_settings.html
+        ├── hub_search.html, hub_tags.html, image_list.html
+        ├── metrics_settings.html, system_charts.html, system_metrics.html
+        └── task_list.html
 ```
 
 ## Instalação e Uso
 
 ### Requisitos
-- Python 3.11+
+- Python 3.14+
 - Docker e docker-compose (ou Docker Desktop)
 
 ### Desenvolvimento local
@@ -86,6 +96,7 @@ Variáveis de ambiente (via `.env`):
 | `SECRET_KEY`          | change-me     | Chave secreta para sessões           |
 | `STACKS_DIR`          | /opt/stacks   | Diretório base de stacks Compose     |
 | `HUB_DB_PATH`         | /opt/stackpilot/stackpilot.db | Caminho do SQLite de cache do Docker Hub (fallback `./data/stackpilot.db`) |
+| `METRICS_DB_PATH`     | /opt/stackpilot/metrics.db  | Caminho do SQLite de histórico de métricas do host (fallback `./data/metrics.db`) |
 | `HUB_CACHE_TTL_SECONDS` | `86400`     | Validade do cache de buscas/tags do Docker Hub |
 | `COMPOSE_UP_TIMEOUT_SECONDS` | `600`  | Timeout do `docker compose up -d` ao criar stack |
 | `STACKPILOT_NETWORK`  | `stackpilot_net` | Rede externa anexada ao compose inicial |
