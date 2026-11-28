@@ -65,3 +65,14 @@ def test_panel_uses_reactive_status():
         assert "$dockerOnline" in r.text
     finally:
         app.dependency_overrides.clear()
+
+def test_docker_settings_card_polls_status():
+    mock = MagicMock()
+    mock.is_available.return_value = True
+    app.dependency_overrides[get_docker_service] = lambda: mock
+    try:
+        r = _client().get("/settings")
+        assert r.status_code == 200
+        assert "/docker/status?context=settings" in r.text
+    finally:
+        app.dependency_overrides.clear()

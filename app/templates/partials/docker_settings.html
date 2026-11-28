@@ -1,0 +1,64 @@
+<div id="docker-settings" class="card-flat p-5"
+     data-on-interval__duration.5s="@get('/docker/status?context=settings')">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-2.5">
+            <div class="p-2 rounded-lg" style="background:rgba(30,90,174,.10);color:var(--blue)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                </svg>
+            </div>
+            <div>
+                <h2 class="text-[15.5px] font-bold text-ink">Serviço Docker Daemon</h2>
+                <p class="text-[12px] text-muted">Status do serviço e controle de inicialização</p>
+            </div>
+        </div>
+        <div>
+            {% if docker_online %}
+            <span class="seal seal-success">Docker em execução</span>
+            {% else %}
+            <span class="seal seal-destructive">Docker parado / indisponível</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="space-y-4">
+        <div class="rounded-xl border border-border p-4 bg-[#f8f9fc] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div>
+                <span class="text-xs font-semibold text-ink block">Iniciar ou Reconectar o Daemon do Docker</span>
+                <span class="text-[11px] text-muted block mt-0.5">Dispara comandos de inicialização de serviço no host (systemctl / service / Start-Service).</span>
+            </div>
+            <button type="button"
+                    data-on:click="@post('/settings/docker/start')"
+                    class="btn btn-sm {% if docker_online %}btn-outline{% else %}btn-primary{% endif %} whitespace-nowrap">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                {% if docker_online %}Reiniciar / Reconectar{% else %}Iniciar Docker{% endif %}
+            </button>
+        </div>
+
+        {% if docker_message %}
+        <div class="alert alert-success">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+            <span>{{ docker_message }}</span>
+        </div>
+        {% endif %}
+
+        {% if docker_error %}
+        <div class="alert alert-error">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <span>{{ docker_error }}</span>
+        </div>
+        {% endif %}
+
+        <div class="text-[11px] text-muted leading-relaxed">
+            <strong class="text-ink-2">Dica:</strong> Se o StackPilot estiver em um ambiente que requer elevação de privilégios, você pode configurar um comando personalizado no arquivo <code class="font-mono bg-white px-1.5 py-0.5 rounded border border-border">.env</code>:
+            <pre class="code-output mt-2 text-[11px]">DOCKER_START_COMMAND="sudo systemctl start docker"</pre>
+        </div>
+    </div>
+</div>

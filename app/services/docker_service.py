@@ -205,15 +205,16 @@ class DockerService:
                 commands_to_try.append(["service", "docker", "start"])
                 commands_to_try.append(["sudo", "-n", "service", "docker", "start"])
         elif "windows" in system:
-            commands_to_try.append(["powershell", "-NoProfile", "-Command", "Start-Service docker -ErrorAction SilentlyContinue"])
-            commands_to_try.append(["net", "start", "docker"])
             docker_desktop = r"C:\Program Files\Docker\Docker\Docker Desktop.exe"
             if os.path.exists(docker_desktop):
                 commands_to_try.append([docker_desktop])
+            commands_to_try.append(["powershell", "-NoProfile", "-Command", "Start-Service docker -ErrorAction SilentlyContinue"])
+            commands_to_try.append(["net", "start", "docker"])
         elif "darwin" in system:
             commands_to_try.append(["open", "-a", "Docker"])
 
         errors: list[str] = []
+        launched = False
         for cmd in commands_to_try:
             try:
                 proc = subprocess.run(
@@ -223,6 +224,7 @@ class DockerService:
                     timeout=15,
                 )
                 if proc.returncode == 0:
+                    launched = True
                     break
                 stderr = (proc.stderr or proc.stdout or "").strip()
                 errors.append(f"{' '.join(cmd)}: {stderr or f'código {proc.returncode}'}")
@@ -230,10 +232,13 @@ class DockerService:
                 errors.append(f"{' '.join(cmd)}: {exc}")
 
         self._client = None
-        for _ in range(8):
+        for _ in range(40):
             time.sleep(0.5)
             if self.is_available():
                 return True, "Daemon do Docker iniciado com sucesso!"
+
+        if launched:
+            return True, "Comando de inicialização disparado. O Docker pode levar alguns segundos para ficar pronto."
 
         detail = " | ".join(errors) if errors else "Nenhum comando de inicialização suportado foi encontrado no host."
         return False, (

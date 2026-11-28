@@ -184,3 +184,30 @@ def test_is_available_false_on_error():
     client = MagicMock()
     client.ping.side_effect = DockerException("down")
     assert DockerService(client=client).is_available() is False
+
+def test_start_daemon_already_running():
+    client = MagicMock()
+    client.ping.return_value = True
+    ok, msg = DockerService(client=client).start_daemon()
+    assert ok is True
+    assert "já está em execução" in msg
+
+
+def test_start_daemon_reports_starting_when_launched_but_not_ready(monkeypatch):
+    from types import SimpleNamespace
+    import app.services.docker_service as mod
+
+    client = MagicMock()
+    client.ping.side_effect = DockerException("not ready")
+    svc = DockerService(client=client)
+    monkeypatch.setattr(svc, "is_available", lambda: False)
+
+    def fake_run(cmd, capture_output=True, text=True, timeout=15):
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    monkeypatch.setattr(mod.time, "sleep", lambda *_: None)
+
+    ok, msg = svc.start_daemon()
+    assert ok is True
+    assert "inici" in msg.lower() or "disparado" in msg.lower()
