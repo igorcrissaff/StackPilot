@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
 from app.auth import require_auth
-from app.dependencies import get_task_service, templates
+from app.dependencies import datastar_headers, get_docker_service, get_task_service, templates
+from app.services.docker_service import DockerService
 from app.services.task_service import TaskService
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -13,12 +14,13 @@ def tasks_page(
     request: Request,
     user: str = Depends(require_auth),
     task_svc: TaskService = Depends(get_task_service),
+    docker_svc: DockerService = Depends(get_docker_service),
 ):
     tasks = task_svc.list_tasks()
     return templates.TemplateResponse(
         request,
         "tasks.html",
-        {"user": user, "tasks": tasks},
+        {"user": user, "tasks": tasks, "docker_online": bool(docker_svc.is_available())},
     )
 
 
@@ -33,4 +35,5 @@ def tasks_list_partial(
         request,
         "partials/task_list.html",
         {"tasks": tasks},
+        headers=datastar_headers("#task-list-container", "inner"),
     )

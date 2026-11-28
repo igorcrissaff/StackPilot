@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -46,11 +46,19 @@ async def lifespan(app: FastAPI):
         collector.stop()
 
 
-app = FastAPI(title="StackPilot", lifespan=lifespan)
+app = FastAPI(title="Peer", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=settings.secret_key)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon_ico():
+    ico_path = STATIC_DIR / "favicon.ico"
+    if ico_path.exists():
+        return FileResponse(ico_path, media_type="image/x-icon")
+    return FileResponse(STATIC_DIR / "favicon.svg", media_type="image/svg+xml")
 
 app.include_router(containers.router)
 app.include_router(docker.router)
@@ -105,6 +113,8 @@ def dashboard(
     images_count = 0
     try:
         metrics = metrics_svc.collect()
+        if collector and metrics:
+            collector.record(metrics)
     except Exception as exc:
         metrics_error = f"Não foi possível coletar métricas: {exc}"
     try:
@@ -115,6 +125,7 @@ def dashboard(
         images_count = len(docker_svc.list_images())
     except DockerUnavailableError as exc:
         images_error = str(exc)
+    docker_online = bool(docker_svc.is_available())
 
     try:
         metrics_interval = metrics_settings.get_refresh_interval()
@@ -132,11 +143,11 @@ def dashboard(
         "dashboard.html",
         {
             "user": user,
-            "host": settings.host_info,
             "containers": containers,
             "container_error": container_error,
             "images_count": images_count,
             "images_error": images_error,
+            "docker_online": docker_online,
             "running_containers": running_containers,
             "stopped_containers": stopped_containers,
             "stacks_count": stacks_count,

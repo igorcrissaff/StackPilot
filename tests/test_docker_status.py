@@ -37,3 +37,31 @@ def test_status_settings_context_patches_card():
         assert "Docker parado" in r.text
     finally:
         app.dependency_overrides.clear()
+
+def test_dashboard_exposes_docker_signal():
+    mock = MagicMock()
+    mock.is_available.return_value = True
+    mock.list_containers.return_value = []
+    mock.list_images.return_value = []
+    app.dependency_overrides[get_docker_service] = lambda: mock
+    try:
+        r = _client().get("/")
+        assert r.status_code == 200
+        assert "dockerOnline" in r.text
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_panel_uses_reactive_status():
+    mock = MagicMock()
+    mock.is_available.return_value = False
+    mock.list_containers.return_value = []
+    mock.list_images.return_value = []
+    app.dependency_overrides[get_docker_service] = lambda: mock
+    try:
+        r = _client().get("/")
+        assert r.status_code == 200
+        assert "docker-status-source" in r.text
+        assert "$dockerOnline" in r.text
+    finally:
+        app.dependency_overrides.clear()

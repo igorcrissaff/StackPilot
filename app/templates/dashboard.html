@@ -1,131 +1,105 @@
-﻿{% extends "panel_base.html" %}
+{% extends "panel_base.html" %}
 {% set active_page = 'dashboard' %}
 {% set page_title = 'Dashboard' %}
+{% set page_sub = 'Visão geral do servidor, containers e consumo recente' %}
 {% block panel_content %}
-        <!-- Page Body Content -->
-        <main class="p-6 space-y-6 max-w-7xl w-full mx-auto">
-            <!-- Metric Summary Cards Grid -->
-            <section id="overview-section" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <!-- Metric 1: Containers -->
-                <div class="p-4 rounded-xl bg-[#161e2e] border border-[#232f45] shadow-lg flex items-center justify-between">
-                    <div>
-                        <span class="block text-xs font-medium uppercase tracking-wider text-slate-400">Containers</span>
-                        <span class="block text-2xl font-bold text-white mt-1">{{ containers|length }}</span>
-                        <div class="flex items-center gap-2 text-xs mt-1.5">
-<span class="text-emerald-400 font-medium">● {{ running_containers }} running</span>
-<span class="text-slate-500">·</span>
-<span class="text-slate-400">● {{ stopped_containers }} stopped</span>
-                        </div>
-                    </div>
-                    <div class="w-12 h-12 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-                        </svg>
-                    </div>
-                </div>
-
-                <!-- Metric 2: Stacks / Compose -->
-                <div class="p-4 rounded-xl bg-[#161e2e] border border-[#232f45] shadow-lg flex items-center justify-between">
-                    <div>
-                        <span class="block text-xs font-medium uppercase tracking-wider text-slate-400">Compose Stacks</span>
-                        <span class="block text-2xl font-bold text-white mt-1">{{ stacks_count }}</span>
-                        <span class="block text-xs text-slate-400 mt-1.5">Stacks Docker Compose</span>
-                    </div>
-                    <div class="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
-                        </svg>
-                    </div>
-                </div>
-
-                <!-- Metric 3: Images -->
-                <div class="p-4 rounded-xl bg-[#161e2e] border border-[#232f45] shadow-lg flex items-center justify-between">
-                    <div>
-                        <span class="block text-xs font-medium uppercase tracking-wider text-slate-400">Imagens</span>
-                        <span class="block text-2xl font-bold text-white mt-1">{{ images_count }}</span>
-                        <span class="block text-xs text-slate-400 mt-1.5">Imagens locais</span>
-                    </div>
-                    <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
-                        </svg>
-                    </div>
-                </div>
-
-                <!-- Metric 4: Endpoint Status -->
-                <div class="p-4 rounded-xl bg-[#161e2e] border border-[#232f45] shadow-lg flex items-center justify-between">
-                    <div class="min-w-0">
-                        <span class="block text-xs font-medium uppercase tracking-wider text-slate-400">Endpoint</span>
-                        <span class="block text-base font-bold text-white mt-1 truncate">/var/run/docker.sock</span>
-                        <span class="block text-xs text-emerald-400 mt-1.5 font-medium flex items-center gap-1">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-                            Conectado ao Docker
-                        </span>
-                    </div>
-                    <div class="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 shrink-0">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"/>
-                        </svg>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Host Metrics Section -->
-            <section id="server-section">
-                {% include "partials/system_metrics.html" %}
-            </section>
-
-            <!-- Host Metrics Charts (stable, outside the polling swap) -->
-            <section id="server-charts-section">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Consumo recente</span>
-                    <span class="text-[11px] text-slate-500">janela de {{ multiplier * interval }}s</span>
-                </div>
-                {% include "partials/system_charts.html" %}
-            </section>
-
-            <!-- Main Two-Column / Split Layout -->
-            <div class="space-y-6">
-                <!-- Section 1: Containers List & Compose & Logs -->
-                <section id="containers-section" class="bg-[#161e2e] border border-[#232f45] rounded-xl p-5 shadow-xl">
-                    <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-[#232f45]">
-                        <div class="flex items-center gap-2.5">
-                            <div class="p-1.5 rounded-lg bg-sky-500/10 text-sky-400">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-                                </svg>
-                            </div>
-                            <div>
-                                <h2 class="text-base font-semibold text-white">Containers</h2>
-                                <p class="text-xs text-slate-400">Gerenciamento de ciclo de vida e arquivos Docker Compose</p>
-                            </div>
-                        </div>
-                        <button
-                            hx-get="/containers"
-                            hx-target="#container-list"
-                            hx-swap="outerHTML"
-                            class="px-3 py-1.5 rounded-lg bg-[#0f1521] hover:bg-slate-800 border border-[#232f45] text-xs font-medium text-slate-200 transition flex items-center gap-1.5 shadow-sm">
-                            <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                            </svg>
-                            <span>Atualizar</span>
-                        </button>
-                    </div>
-
-                    <!-- Container List HTMX Target -->
-                    <div id="container-list">
-                        {% include "partials/container_list.html" %}
-                    </div>
-
-                    <!-- Container Compose & Logs Panels -->
-                    <div id="container-compose" class="mt-4"></div>
-                    <div id="container-logs" class="mt-4"></div>
-                </section>
-
+<main class="px-7 py-6 max-w-[1400px] w-full mx-auto view-enter">
+    <!-- KPIs -->
+    <section id="overview-section" class="grid gap-4" style="grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));">
+        <div class="card kpi">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                    <span class="kpi-accent" style="background-color:var(--blue)"></span>Containers
+                </span>
+                <svg class="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                </svg>
             </div>
-        </main>
+            <div class="kpi-value mt-2" data-count="{{ containers|length }}">{{ containers|length }}</div>
+            <div class="flex items-center gap-3 text-[11px] mt-2">
+                <span class="text-teal font-semibold">● {{ running_containers }} em execução</span>
+                <span class="text-muted">● {{ stopped_containers }} parados</span>
+            </div>
+        </div>
+
+        <div class="card kpi">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                    <span class="kpi-accent" style="background-color:var(--teal)"></span>Compose Stacks
+                </span>
+                <svg class="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                </svg>
+            </div>
+            <div class="kpi-value mt-2" data-count="{{ stacks_count }}">{{ stacks_count }}</div>
+            <div class="text-[11px] text-muted mt-2">Stacks Docker Compose ativos</div>
+        </div>
+
+        <div class="card kpi">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                    <span class="kpi-accent" style="background-color:var(--navy)"></span>Imagens
+                </span>
+                <svg class="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
+                </svg>
+            </div>
+            <div class="kpi-value mt-2" data-count="{{ images_count }}">{{ images_count }}</div>
+            <div class="text-[11px] text-muted mt-2">Imagens armazenadas localmente</div>
+        </div>
+
+        <div class="card kpi">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+                    <span class="kpi-accent" style="background-color:var(--success)"></span>Endpoint
+                </span>
+                <svg class="w-4 h-4 text-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"/>
+                </svg>
+            </div>
+            <div class="text-[15px] font-bold text-ink mt-2 truncate font-mono">/var/run/docker.sock</div>
+            <div class="mt-2">
+                <span class="seal seal-success" data-show="$dockerOnline">Conectado</span>
+                <span class="seal seal-destructive" data-show="!$dockerOnline">Docker parado</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Server metrics -->
+    <div class="section-title">Servidor</div>
+    <section id="server-section">
+        {% include "partials/system_metrics.html" %}
+    </section>
+
+    <!-- Charts -->
+    <div class="section-title">Consumo recente <span class="text-[11px] font-normal normal-case tracking-normal text-muted ml-1">janela de {{ multiplier * interval }}s</span></div>
+    <section id="server-charts-section">
+        {% include "partials/system_charts.html" %}
+    </section>
+
+    <!-- Containers -->
+    <div class="section-title">Containers</div>
+    <section id="containers-section" class="card-flat p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <p class="text-[12.5px] text-muted">Gerenciamento de ciclo de vida e arquivos Docker Compose.</p>
+            <button data-on:click="@get('/containers')" class="btn btn-outline btn-sm">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                Atualizar
+            </button>
+        </div>
+
+        <div id="container-list">
+            {% include "partials/container_list.html" %}
+        </div>
+
+        <div id="container-compose" class="mt-4"></div>
+        <div id="container-logs" class="mt-4"></div>
+    </section>
+</main>
 {% endblock %}
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
-<script src="/static/js/metrics_chart.js"></script>
+<script src="/static/js/chart.min.js"></script>
+<script src="/static/js/metrics_chart.js?v=5"></script>
 {% endblock %}

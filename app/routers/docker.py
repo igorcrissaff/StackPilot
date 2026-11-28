@@ -87,6 +87,7 @@ def docker_page(
         containers = docker_svc.list_containers()
     except DockerUnavailableError as exc:
         containers_error = str(exc)
+    docker_online = bool(docker_svc.is_available())
     return templates.TemplateResponse(
         request,
         "docker.html",
@@ -97,6 +98,7 @@ def docker_page(
             "images_error": images_error,
             "containers": containers,
             "containers_error": containers_error,
+            "docker_online": docker_online,
         },
     )
 
