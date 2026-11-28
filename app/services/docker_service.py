@@ -192,6 +192,8 @@ class DockerService:
             return True, "O serviço Docker já está em execução."
 
         commands_to_try: list[list[str]] = []
+        errors: list[str] = []
+        launched = False
 
         if custom_cmd and custom_cmd.strip():
             commands_to_try.append(shlex.split(custom_cmd.strip()))
@@ -207,14 +209,23 @@ class DockerService:
         elif "windows" in system:
             docker_desktop = r"C:\Program Files\Docker\Docker\Docker Desktop.exe"
             if os.path.exists(docker_desktop):
-                commands_to_try.append([docker_desktop])
+                try:
+                    creationflags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
+                        subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+                    )
+                    subprocess.Popen(
+                        [docker_desktop],
+                        creationflags=creationflags,
+                        close_fds=True,
+                    )
+                    launched = True
+                except Exception as exc:
+                    errors.append(f"{docker_desktop}: {exc}")
             commands_to_try.append(["powershell", "-NoProfile", "-Command", "Start-Service docker -ErrorAction SilentlyContinue"])
             commands_to_try.append(["net", "start", "docker"])
         elif "darwin" in system:
             commands_to_try.append(["open", "-a", "Docker"])
 
-        errors: list[str] = []
-        launched = False
         for cmd in commands_to_try:
             try:
                 proc = subprocess.run(

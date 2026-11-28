@@ -211,3 +211,33 @@ def test_start_daemon_reports_starting_when_launched_but_not_ready(monkeypatch):
     ok, msg = svc.start_daemon()
     assert ok is True
     assert "inici" in msg.lower() or "disparado" in msg.lower()
+
+def test_start_daemon_launches_windows_desktop_detached(monkeypatch):
+    from types import SimpleNamespace
+    import app.services.docker_service as mod
+
+    client = MagicMock()
+    client.ping.side_effect = DockerException("not ready")
+    svc = DockerService(client=client)
+    monkeypatch.setattr(svc, "is_available", lambda: False)
+    monkeypatch.setattr(mod.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(mod.os.path, "exists", lambda p: True)
+
+    popen_calls = []
+
+    def fake_popen(cmd, **kwargs):
+        popen_calls.append((cmd, kwargs))
+        return MagicMock()
+
+    monkeypatch.setattr(mod.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(
+        mod.subprocess,
+        "run",
+        lambda cmd, **kwargs: SimpleNamespace(returncode=1, stdout="", stderr="n/a"),
+    )
+    monkeypatch.setattr(mod.time, "sleep", lambda *_: None)
+
+    ok, msg = svc.start_daemon()
+    assert ok is True
+    assert any("Docker Desktop.exe" in str(cmd) for cmd, _ in popen_calls)
+    assert any(kwargs.get("creationflags") for _, kwargs in popen_calls)
