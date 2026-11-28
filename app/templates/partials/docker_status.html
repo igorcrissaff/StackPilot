@@ -1,0 +1,3 @@
+<div id="docker-status-source"
+     data-on-interval__duration.5s="@get('/docker/status')"
+     data-signals='{{ {"dockerOnline": docker_online|default(false)}|tojson }}'></div>

@@ -3,6 +3,7 @@ from fastapi.responses import HTMLResponse
 
 from app.auth import require_auth
 from app.dependencies import (
+    datastar_headers,
     get_compose_service,
     get_docker_service,
     get_dockerhub_service,
@@ -43,6 +44,33 @@ def _load_images(docker_svc: DockerService, hub_cache: HubCache):
         if not images_error:
             images_error = f"Não foi possível ler o cache local: {exc}"
     return images, used_images, images_error
+
+
+@router.get("/docker/status", response_class=HTMLResponse)
+def docker_status(
+    request: Request,
+    context: str = "",
+    user: str = Depends(require_auth),
+    docker_svc: DockerService = Depends(get_docker_service),
+):
+    docker_online = bool(docker_svc.is_available())
+    if context == "settings":
+        return templates.TemplateResponse(
+            request,
+            "partials/docker_settings.html",
+            {
+                "docker_online": docker_online,
+                "docker_message": None,
+                "docker_error": None,
+            },
+            headers=datastar_headers("#docker-settings"),
+        )
+    return templates.TemplateResponse(
+        request,
+        "partials/docker_status.html",
+        {"docker_online": docker_online},
+        headers=datastar_headers("#docker-status-source"),
+    )
 
 
 @router.get("/docker", response_class=HTMLResponse)
@@ -89,6 +117,7 @@ def docker_images(
             "used_images": used_images,
             "images_error": images_error,
         },
+        headers=datastar_headers("#image-list", "inner"),
     )
 
 def _render_images(
@@ -109,6 +138,7 @@ def _render_images(
             "message": message,
             "error": error,
         },
+        headers=datastar_headers("#image-list", "inner"),
     )
 
 
@@ -168,6 +198,7 @@ def hub_search(
         request,
         "partials/hub_search.html",
         {"query": query, "results": results, "error": error},
+        headers=datastar_headers("#hub-results", "inner"),
     )
 
 
@@ -190,6 +221,7 @@ def hub_tags(
         request,
         "partials/hub_tags.html",
         {"repo": repo_name, "result": result, "error": error},
+        headers=datastar_headers("#image-detail", "inner"),
     )
 
 
@@ -221,6 +253,7 @@ def compose_editor(
             "success": None,
             "output": None,
         },
+        headers=datastar_headers("#image-detail", "inner"),
     )
 
 
@@ -243,6 +276,7 @@ def create_stack(
             request,
             "partials/create_result.html",
             {"message": message, "stack_name": stack_name},
+            headers=datastar_headers("#image-detail", "inner"),
         )
     return templates.TemplateResponse(
         request,
@@ -256,4 +290,5 @@ def create_stack(
             "success": None,
             "output": None,
         },
+        headers=datastar_headers("#image-detail", "inner"),
     )
