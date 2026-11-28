@@ -1,18 +1,10 @@
 from functools import lru_cache
 from pathlib import Path
-import platform
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
-
-    host_info: dict = {
-        "hostname": platform.node(),
-        "host_os": platform.system() + " " + platform.release(),
-        "kernel_version": platform.version(),
-    }
-
     stackpilot_user: str = "admin"
     stackpilot_password: str = "admin"
     secret_key: str = "change-me-in-production"
@@ -24,6 +16,8 @@ class Settings(BaseSettings):
     hub_request_timeout_seconds: float = 10.0
     compose_up_timeout_seconds: int = 600
     stackpilot_network: str = "stackpilot_net"
+    docker_start_command: str = ""
+    docker_host: str = ""
 
 
 @lru_cache

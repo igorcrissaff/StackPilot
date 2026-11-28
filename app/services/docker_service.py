@@ -1,3 +1,10 @@
+import os
+import platform
+import shlex
+import shutil
+import subprocess
+import time
+
 import docker
 from docker.errors import APIError, DockerException, ImageNotFound, NotFound
 from pydantic import BaseModel
@@ -50,7 +57,12 @@ class DockerService:
         if self._client is not None:
             return self._client
         try:
-            self._client = docker.from_env()
+            from app.config import get_settings
+            settings = get_settings()
+            if settings.docker_host:
+                self._client = docker.DockerClient(base_url=settings.docker_host)
+            else:
+                self._client = docker.from_env()
             return self._client
         except DockerException as exc:
             raise DockerUnavailableError(f"Docker daemon unavailable: {exc}") from exc
@@ -161,3 +173,70 @@ class DockerService:
             return raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
         except DockerException as exc:
             raise DockerUnavailableError(f"Docker daemon unavailable: {exc}") from exc
+
+    def is_available(self) -> bool:
+        """Verifica se o daemon Docker está acessível e respondendo ao ping."""
+        try:
+            client = self._get_client()
+            return bool(client.ping())
+        except Exception:
+            self._client = None
+            return False
+
+    def start_daemon(self, custom_cmd: str | None = None) -> tuple[bool, str]:
+        """
+        Tenta iniciar o serviço do daemon Docker no host.
+        Retorna (sucesso: bool, mensagem: str).
+        """
+        if self.is_available():
+            return True, "O serviço Docker já está em execução."
+
+        commands_to_try: list[list[str]] = []
+
+        if custom_cmd and custom_cmd.strip():
+            commands_to_try.append(shlex.split(custom_cmd.strip()))
+
+        system = platform.system().lower()
+        if "linux" in system:
+            if shutil.which("systemctl"):
+                commands_to_try.append(["systemctl", "start", "docker"])
+                commands_to_try.append(["sudo", "-n", "systemctl", "start", "docker"])
+            if shutil.which("service"):
+                commands_to_try.append(["service", "docker", "start"])
+                commands_to_try.append(["sudo", "-n", "service", "docker", "start"])
+        elif "windows" in system:
+            commands_to_try.append(["powershell", "-NoProfile", "-Command", "Start-Service docker -ErrorAction SilentlyContinue"])
+            commands_to_try.append(["net", "start", "docker"])
+            docker_desktop = r"C:\Program Files\Docker\Docker\Docker Desktop.exe"
+            if os.path.exists(docker_desktop):
+                commands_to_try.append([docker_desktop])
+        elif "darwin" in system:
+            commands_to_try.append(["open", "-a", "Docker"])
+
+        errors: list[str] = []
+        for cmd in commands_to_try:
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                )
+                if proc.returncode == 0:
+                    break
+                stderr = (proc.stderr or proc.stdout or "").strip()
+                errors.append(f"{' '.join(cmd)}: {stderr or f'código {proc.returncode}'}")
+            except Exception as exc:
+                errors.append(f"{' '.join(cmd)}: {exc}")
+
+        self._client = None
+        for _ in range(8):
+            time.sleep(0.5)
+            if self.is_available():
+                return True, "Daemon do Docker iniciado com sucesso!"
+
+        detail = " | ".join(errors) if errors else "Nenhum comando de inicialização suportado foi encontrado no host."
+        return False, (
+            f"Não foi possível iniciar o Docker automaticamente ({detail}). "
+            "No Linux/WSL, execute 'sudo systemctl start docker' no host ou configure permissão sudo sem senha para o usuário."
+        )

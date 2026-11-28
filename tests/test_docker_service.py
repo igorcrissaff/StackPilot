@@ -145,3 +145,42 @@ def test_pull_image_failure():
     client.images.pull.side_effect = APIError("pull access denied")
     with pytest.raises(ImagePullError):
         DockerService(client=client).pull_image("private/img:latest")
+
+def test_get_client_uses_from_env_when_host_empty(monkeypatch):
+    from types import SimpleNamespace
+    import app.services.docker_service as mod
+
+    sentinel = MagicMock()
+    monkeypatch.setattr(mod.docker, "from_env", lambda: sentinel)
+    monkeypatch.setattr(
+        "app.config.get_settings", lambda: SimpleNamespace(docker_host="")
+    )
+    svc = DockerService()
+    assert svc._get_client() is sentinel
+
+
+def test_get_client_uses_base_url_when_host_set(monkeypatch):
+    from types import SimpleNamespace
+    import app.services.docker_service as mod
+
+    sentinel = MagicMock()
+    captured = {}
+
+    def fake_client(base_url):
+        captured["base_url"] = base_url
+        return sentinel
+
+    monkeypatch.setattr(mod.docker, "DockerClient", fake_client)
+    monkeypatch.setattr(
+        "app.config.get_settings",
+        lambda: SimpleNamespace(docker_host="unix:///var/run/docker.sock"),
+    )
+    svc = DockerService()
+    assert svc._get_client() is sentinel
+    assert captured["base_url"] == "unix:///var/run/docker.sock"
+
+
+def test_is_available_false_on_error():
+    client = MagicMock()
+    client.ping.side_effect = DockerException("down")
+    assert DockerService(client=client).is_available() is False
