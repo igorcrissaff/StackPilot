@@ -58,7 +58,7 @@ def favicon_ico():
     ico_path = STATIC_DIR / "favicon.ico"
     if ico_path.exists():
         return FileResponse(ico_path, media_type="image/x-icon")
-    return FileResponse(STATIC_DIR / "favicon.svg", media_type="image/svg+xml")
+    return FileResponse(STATIC_DIR / "img" / "peer-favicon.png", media_type="image/png")
 
 app.include_router(containers.router)
 app.include_router(docker.router)

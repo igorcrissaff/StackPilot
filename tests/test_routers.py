@@ -40,15 +40,21 @@ class _StubTaskService:
 
 
 
-def test_favicon_is_served():
-    resp = TestClient(app).get("/static/favicon.svg")
+def test_peer_favicon_is_served():
+    resp = TestClient(app).get("/static/img/peer-favicon.png")
     assert resp.status_code == 200
-    assert resp.headers["content-type"].startswith("image/svg+xml")
+    assert resp.headers["content-type"].startswith("image/png")
+
+
+def test_legacy_svg_favicon_removed():
+    resp = TestClient(app).get("/static/favicon.svg")
+    assert resp.status_code == 404
 
 
 def test_favicon_ico_is_served():
     resp = TestClient(app).get("/favicon.ico")
     assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("image/")
 
 
 def test_metrics_chart_asset_served():
@@ -89,7 +95,7 @@ def test_dashboard_renders_containers_and_images_metric():
         assert "Traefik Routes" not in resp.text
         assert 'href="/settings"' in resp.text
         assert 'href="/docker"' in resp.text
-        assert 'href="/static/favicon.svg"' in resp.text
+        assert 'href="/static/img/peer-favicon.png"' in resp.text
     finally:
         app.dependency_overrides.clear()
 
