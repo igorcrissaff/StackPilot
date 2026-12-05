@@ -19,9 +19,10 @@ def test_status_online_patches_source():
     try:
         r = _client().get("/docker/status")
         assert r.status_code == 200
-        assert r.headers["datastar-selector"] == "#docker-status-source"
-        assert "dockerOnline" in r.text
-        assert "true" in r.text
+        assert 'id="docker-status-source"' in r.text
+        assert 'hx-get="/docker/status"' in r.text
+        assert "setDockerOnline(true)" in r.text
+        assert '"online": true' in r.headers["hx-trigger"]
     finally:
         app.dependency_overrides.clear()
 
@@ -33,10 +34,11 @@ def test_status_settings_context_patches_card():
     try:
         r = _client().get("/docker/status?context=settings")
         assert r.status_code == 200
-        assert r.headers["datastar-selector"] == "#docker-settings"
+        assert 'id="docker-settings"' in r.text
         assert "Docker parado" in r.text
     finally:
         app.dependency_overrides.clear()
+
 
 def test_dashboard_exposes_docker_signal():
     mock = MagicMock()
@@ -47,6 +49,7 @@ def test_dashboard_exposes_docker_signal():
     try:
         r = _client().get("/")
         assert r.status_code == 200
+        assert "panelShell(true)" in r.text
         assert "dockerOnline" in r.text
     finally:
         app.dependency_overrides.clear()
@@ -62,9 +65,11 @@ def test_panel_uses_reactive_status():
         r = _client().get("/")
         assert r.status_code == 200
         assert "docker-status-source" in r.text
-        assert "$dockerOnline" in r.text
+        assert 'x-show="dockerOnline"' in r.text
+        assert 'x-show="!dockerOnline"' in r.text
     finally:
         app.dependency_overrides.clear()
+
 
 def test_docker_settings_card_polls_status():
     mock = MagicMock()
@@ -74,5 +79,6 @@ def test_docker_settings_card_polls_status():
         r = _client().get("/settings")
         assert r.status_code == 200
         assert "/docker/status?context=settings" in r.text
+        assert 'hx-post="/settings/docker/start"' in r.text
     finally:
         app.dependency_overrides.clear()

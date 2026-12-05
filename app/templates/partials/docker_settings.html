@@ -1,9 +1,11 @@
-<div id="docker-settings" class="card-flat p-5"
-     data-on-interval__duration.5s="@get('/docker/status?context=settings')">
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div class="flex items-center gap-2.5">
-            <div class="p-2 rounded-lg" style="background:rgba(30,90,174,.10);color:var(--blue)">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+<div id="docker-settings" class="rounded-xl border border-border bg-white p-5 sm:p-6 shadow-card"
+     hx-get="/docker/status?context=settings"
+     hx-trigger="every 5s"
+     hx-swap="outerHTML">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-4 border-b border-border">
+        <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl" style="background:rgba(30,90,174,.10);color:var(--blue)">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
                 </svg>
             </div>
@@ -28,7 +30,10 @@
                 <span class="text-[11px] text-muted block mt-0.5">Dispara comandos de inicialização de serviço no host (systemctl / service / Start-Service).</span>
             </div>
             <button type="button"
-                    data-on:click="@post('/settings/docker/start')"
+                    hx-post="/settings/docker/start"
+                    hx-target="#docker-settings"
+                    hx-swap="outerHTML"
+                    hx-disabled-elt="this"
                     class="btn btn-sm {% if docker_online %}btn-outline{% else %}btn-primary{% endif %} whitespace-nowrap">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>

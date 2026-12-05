@@ -296,3 +296,48 @@ def test_pull_image_docker_unavailable_shows_error():
         assert "em segundo plano" in r.text
     finally:
         app.dependency_overrides.clear()
+
+
+import json
+
+from app.dependencies import get_task_service
+from app.services.task_service import TaskRecord
+
+
+class _StubTaskService:
+    def enqueue(self, title, fn):
+        return TaskRecord(
+            id="t-start",
+            title=title,
+            status="running",
+            created_at="2026-12-04T12:00:00+00:00",
+        )
+
+
+def test_pull_image_emits_task_started_header():
+    mock_docker = MagicMock()
+    _image_override(mock_docker)
+    app.dependency_overrides[get_task_service] = lambda: _StubTaskService()
+    try:
+        r = _client().post("/docker/images/pull", data={"image": "nginx:alpine"})
+        assert r.status_code == 200
+        payload = json.loads(r.headers["HX-Trigger"])
+        assert payload["task-started"]["id"] == "t-start"
+        assert payload["task-started"]["status"] == "running"
+        assert "nginx:alpine" in payload["task-started"]["title"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_remove_image_emits_task_started_header():
+    mock_docker = MagicMock()
+    _image_override(mock_docker)
+    app.dependency_overrides[get_task_service] = lambda: _StubTaskService()
+    try:
+        r = _client().post("/docker/images/remove", data={"image": "nginx:alpine"})
+        assert r.status_code == 200
+        payload = json.loads(r.headers["HX-Trigger"])
+        assert payload["task-started"]["id"] == "t-start"
+        assert "nginx:alpine" in payload["task-started"]["title"]
+    finally:
+        app.dependency_overrides.clear()

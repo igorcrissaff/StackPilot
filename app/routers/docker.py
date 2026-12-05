@@ -1,9 +1,10 @@
+import json
+
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
 from app.auth import require_auth
 from app.dependencies import (
-    datastar_headers,
     get_compose_service,
     get_docker_service,
     get_dockerhub_service,
@@ -25,7 +26,7 @@ from app.services.dockerhub_service import (
     InvalidImageReferenceError,
 )
 from app.services.hub_cache import HubCache
-from app.services.task_service import TaskService
+from app.services.task_service import TaskService, task_started_headers
 
 router = APIRouter(tags=["docker"])
 
@@ -54,6 +55,9 @@ def docker_status(
     docker_svc: DockerService = Depends(get_docker_service),
 ):
     docker_online = bool(docker_svc.is_available())
+    hx_headers = {
+        "HX-Trigger": json.dumps({"docker-status": {"online": docker_online}})
+    }
     if context == "settings":
         return templates.TemplateResponse(
             request,
@@ -63,13 +67,13 @@ def docker_status(
                 "docker_message": None,
                 "docker_error": None,
             },
-            headers=datastar_headers("#docker-settings"),
+            headers=hx_headers,
         )
     return templates.TemplateResponse(
         request,
         "partials/docker_status.html",
         {"docker_online": docker_online},
-        headers=datastar_headers("#docker-status-source"),
+        headers=hx_headers,
     )
 
 
@@ -119,8 +123,8 @@ def docker_images(
             "used_images": used_images,
             "images_error": images_error,
         },
-        headers=datastar_headers("#image-list", "inner"),
     )
+
 
 def _render_images(
     request: Request,
@@ -128,6 +132,7 @@ def _render_images(
     hub_cache: HubCache,
     message: str | None = None,
     error: str | None = None,
+    headers: dict | None = None,
 ) -> HTMLResponse:
     images, used_images, images_error = _load_images(docker_svc, hub_cache)
     return templates.TemplateResponse(
@@ -140,7 +145,7 @@ def _render_images(
             "message": message,
             "error": error,
         },
-        headers=datastar_headers("#image-list", "inner"),
+        headers=headers,
     )
 
 
@@ -155,12 +160,19 @@ async def remove_image(
     task_svc: TaskService = Depends(get_task_service),
 ):
     ref = image.strip()
-    task_svc.enqueue(
+    record = task_svc.enqueue(
         f"Remover imagem {ref}",
         lambda: docker_svc.remove_image(ref, force=force),
     )
     message = f"Remoção da imagem {ref} iniciada em segundo plano."
-    return _render_images(request, docker_svc, hub_cache, message=message, error=None)
+    return _render_images(
+        request,
+        docker_svc,
+        hub_cache,
+        message=message,
+        error=None,
+        headers=task_started_headers(record),
+    )
 
 
 @router.post("/docker/images/pull", response_class=HTMLResponse)
@@ -173,12 +185,19 @@ async def pull_image(
     task_svc: TaskService = Depends(get_task_service),
 ):
     ref = image.strip()
-    task_svc.enqueue(
+    record = task_svc.enqueue(
         f"Pull da imagem {ref}",
         lambda: docker_svc.pull_image(ref),
     )
     message = f"Pull da imagem {ref} iniciado em segundo plano."
-    return _render_images(request, docker_svc, hub_cache, message=message, error=None)
+    return _render_images(
+        request,
+        docker_svc,
+        hub_cache,
+        message=message,
+        error=None,
+        headers=task_started_headers(record),
+    )
 
 
 @router.get("/hub/search", response_class=HTMLResponse)
@@ -200,7 +219,6 @@ def hub_search(
         request,
         "partials/hub_search.html",
         {"query": query, "results": results, "error": error},
-        headers=datastar_headers("#hub-results", "inner"),
     )
 
 
@@ -223,7 +241,6 @@ def hub_tags(
         request,
         "partials/hub_tags.html",
         {"repo": repo_name, "result": result, "error": error},
-        headers=datastar_headers("#image-detail", "inner"),
     )
 
 
@@ -255,7 +272,6 @@ def compose_editor(
             "success": None,
             "output": None,
         },
-        headers=datastar_headers("#image-detail", "inner"),
     )
 
 
@@ -278,7 +294,6 @@ def create_stack(
             request,
             "partials/create_result.html",
             {"message": message, "stack_name": stack_name},
-            headers=datastar_headers("#image-detail", "inner"),
         )
     return templates.TemplateResponse(
         request,
@@ -292,5 +307,4 @@ def create_stack(
             "success": None,
             "output": None,
         },
-        headers=datastar_headers("#image-detail", "inner"),
     )

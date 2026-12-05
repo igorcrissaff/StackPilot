@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.auth import require_auth
-from app.dependencies import datastar_headers, get_docker_service, get_task_service, templates
+from app.dependencies import get_docker_service, get_task_service, templates
 from app.services.docker_service import DockerService
 from app.services.task_service import TaskService
 
@@ -35,5 +35,22 @@ def tasks_list_partial(
         request,
         "partials/task_list.html",
         {"tasks": tasks},
-        headers=datastar_headers("#task-list-container", "inner"),
     )
+
+
+def _task_to_dict(task) -> dict:
+    return {
+        "id": task.id,
+        "title": task.title,
+        "status": task.status,
+        "created_at": task.created_at,
+        "finished_at": task.finished_at,
+    }
+
+
+@router.get("/state")
+def tasks_state(
+    user: str = Depends(require_auth),
+    task_svc: TaskService = Depends(get_task_service),
+):
+    return JSONResponse({"tasks": [_task_to_dict(t) for t in task_svc.list_tasks()]})

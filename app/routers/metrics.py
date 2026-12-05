@@ -42,6 +42,8 @@ def system_metrics(
     error = None
     try:
         metrics = metrics_svc.collect()
+        if collector and metrics:
+            collector.record(metrics)
     except Exception as exc:
         error = f"Não foi possível coletar métricas: {exc}"
 

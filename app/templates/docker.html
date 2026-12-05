@@ -1,37 +1,48 @@
 {% extends "panel_base.html" %}
 {% set active_page = 'docker' %}
 {% set page_title = 'Docker' %}
+{% set page_sub = 'Imagens, busca no Docker Hub e criação de stacks' %}
 {% block panel_content %}
-    <main class="max-w-6xl w-full mx-auto px-6 py-6">
-        <div class="flex items-center gap-1 border-b border-[#232f45] mb-5">
-            <button type="button"
-                    id="tab-images"
-                    data-action="docker-tab"
-                    data-tab="images"
-                    class="px-4 py-2.5 text-xs font-semibold text-sky-400 border-b-2 border-sky-500 transition">
-                Images
-            </button>
-            <button type="button"
-                    id="tab-containers"
-                    data-action="docker-tab"
-                    data-tab="containers"
-                    class="px-4 py-2.5 text-xs font-semibold text-slate-400 border-b-2 border-transparent hover:text-white transition">
-                Containers
-            </button>
+    <main class="max-w-6xl w-full mx-auto view-enter" x-data="dockerTabs('images')">
+        <div class="rounded-xl border border-border bg-white px-4 pt-2 mb-5 shadow-card">
+            <div class="flex items-center gap-2 border-b border-border -mx-4 px-4">
+                <button type="button" id="tab-images" @click="setTab('images')"
+                        :class="tab === 'images' ? 'text-blue border-blue' : 'text-muted border-transparent hover:text-ink'"
+                        class="px-4 py-3 text-xs font-semibold border-b-2 transition">
+                    Images (Imagens)
+                </button>
+                <button type="button" id="tab-containers" @click="setTab('containers')"
+                        :class="tab === 'containers' ? 'text-blue border-blue' : 'text-muted border-transparent hover:text-ink'"
+                        class="px-4 py-3 text-xs font-semibold border-b-2 transition">
+                    Containers
+                </button>
+            </div>
         </div>
 
-        <section id="pane-images">
-            <div id="image-list">
+        <section id="pane-images" x-show="tab === 'images'">
+            <div id="image-list"
+                 hx-get="/docker/images"
+                 hx-trigger="task-finished from:window"
+                 hx-target="#image-list"
+                 hx-swap="innerHTML"
+                 hx-sync="this:replace">
                 {% include "partials/image_list.html" %}
             </div>
             <div id="image-detail" class="mt-4"></div>
         </section>
 
-        <section id="pane-containers" class="hidden">
-            <div id="container-list">
-                {% with error = containers_error %}
-                    {% include "partials/container_list.html" %}
-                {% endwith %}
+        <section id="pane-containers" x-show="tab === 'containers'" x-cloak>
+            <div class="rounded-xl border border-border bg-white p-5 shadow-card">
+                <div id="container-list"
+                     hx-get="/containers"
+                     hx-trigger="task-finished from:window"
+                     hx-target="#container-list"
+                     hx-swap="innerHTML"
+                     hx-sync="this:replace">
+                    {% with error = containers_error %}
+                        {% include "partials/container_list.html" %}
+                    {% endwith %}
+                </div>
             </div>
             <div id="container-compose" class="mt-4"></div>
             <div id="container-logs" class="mt-4"></div>

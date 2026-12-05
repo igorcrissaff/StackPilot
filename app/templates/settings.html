@@ -1,8 +1,10 @@
 {% extends "panel_base.html" %}
 {% set active_page = 'settings' %}
 {% set page_title = 'Configurações' %}
+{% set page_sub = 'Serviço Docker, preferências de métricas e ambiente' %}
 {% block panel_content %}
-    <main class="max-w-4xl w-full mx-auto p-6">
+    <main class="max-w-4xl w-full mx-auto view-enter space-y-6">
+        {% include "partials/docker_settings.html" %}
         {% include "partials/metrics_settings.html" %}
     </main>
 {% endblock %}

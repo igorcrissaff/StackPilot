@@ -15,7 +15,7 @@ Painel de controle leve para servidores domésticos (homelab) em Python, com foc
 - **Métricas do Host & Histórico**: monitoramento de CPU, memória RAM e disco em tempo real com gráficos históricos persistidos em SQLite e retenção configurável.
 - **Tarefas em Segundo Plano**: página dedicada para acompanhar operações longas (downloads de imagens, deploys de stacks) sem travar a navegação, com polling automático.
 - **Configurações**: página de ajustes (intervalo de métricas, retenção de histórico, etc.).
-- **Tudo em Python**, sem Node.js/npm para o frontend, usando FastAPI + Jinja2 + HTMX + Alpine.js + Tailwind (CDN) + Chart.js.
+- **Tudo em Python**, sem Node.js/npm para o frontend, usando FastAPI + Jinja2 + HTMX + Alpine.js + Tailwind + Chart.js (servidos localmente para operar em rede local sem internet).
 - **Baixo consumo de recursos**, ideal para Raspberry Pi e mini PCs.
 - **Autenticação simples** de único administrador via sessão cookie assinada.
 
@@ -44,14 +44,14 @@ app/
 │   └── task_service.py       # Gerenciamento de tarefas assíncronas em background
 ├── static/
 │   ├── css/app.css
-│   ├── js/app.js, chart.min.js, datastar.js, metrics_chart.js, tailwind*
+│   ├── js/alpine-components.js, alpine.min.js, app.js, chart.min.js, htmx.min.js, metrics_chart.js, tailwind*
 │   └── img/ (peer-*.png, peer-icon.png)
 └── templates/
     ├── base.html, dashboard.html, docker.html, login.html, panel_base.html, settings.html, tasks.html
     └── partials/
         ├── container_compose.html, container_list.html, container_logs.html
         ├── create_compose.html, create_result.html
-        ├── docker_settings.html
+        ├── docker_settings.html, docker_status.html
         ├── hub_search.html, hub_tags.html, image_list.html
         ├── metrics_settings.html, system_charts.html, system_metrics.html
         └── task_list.html

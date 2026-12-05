@@ -1,5 +1,6 @@
 import asyncio
 import inspect
+import json
 import logging
 import sqlite3
 import uuid
@@ -10,7 +11,6 @@ from typing import Any, Callable
 
 logger = logging.getLogger(__name__)
 
-
 @dataclass
 class TaskRecord:
     id: str
@@ -18,6 +18,20 @@ class TaskRecord:
     status: str
     created_at: str
     finished_at: str | None = None
+
+
+def task_started_headers(record: TaskRecord) -> dict[str, str]:
+    return {
+        "HX-Trigger": json.dumps(
+            {
+                "task-started": {
+                    "id": record.id,
+                    "title": record.title,
+                    "status": record.status,
+                }
+            }
+        )
+    }
 
 
 class TaskService:

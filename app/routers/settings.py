@@ -1,8 +1,16 @@
+import json
+
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.auth import require_auth
-from app.dependencies import get_metrics_settings, templates
+from app.config import get_settings
+from app.dependencies import (
+    get_docker_service,
+    get_metrics_settings,
+    templates,
+)
+from app.services.docker_service import DockerService
 from app.services.metrics_settings import (
     DEFAULT_REFRESH_SECONDS,
     MAX_REFRESH_SECONDS,
@@ -25,11 +33,45 @@ def settings_page(
     request: Request,
     user: str = Depends(require_auth),
     store: MetricsSettingsStore = Depends(get_metrics_settings),
+    docker_svc: DockerService = Depends(get_docker_service),
 ):
+    docker_online = docker_svc.is_available()
     return templates.TemplateResponse(
         request,
         "settings.html",
-        {"interval": _current_interval(store), "message": None, "error": None},
+        {
+            "user": user,
+            "interval": _current_interval(store),
+            "message": None,
+            "error": None,
+            "docker_online": docker_online,
+            "docker_message": None,
+            "docker_error": None,
+        },
+    )
+
+
+@router.post("/settings/docker/start", response_class=HTMLResponse)
+def start_docker_from_settings(
+    request: Request,
+    user: str = Depends(require_auth),
+    docker_svc: DockerService = Depends(get_docker_service),
+):
+    settings = get_settings()
+    custom_cmd = getattr(settings, "docker_start_command", "")
+    success, msg = docker_svc.start_daemon(custom_cmd=custom_cmd)
+    docker_online = docker_svc.is_available()
+    return templates.TemplateResponse(
+        request,
+        "partials/docker_settings.html",
+        {
+            "docker_online": docker_online,
+            "docker_message": msg if success else None,
+            "docker_error": None if success else msg,
+        },
+        headers={
+            "HX-Trigger": json.dumps({"docker-status": {"online": docker_online}})
+        },
     )
 
 

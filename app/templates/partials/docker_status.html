@@ -1,3 +1,6 @@
 <div id="docker-status-source"
-     data-on-interval__duration.5s="@get('/docker/status')"
-     data-signals='{{ {"dockerOnline": docker_online|default(false)}|tojson }}'></div>
+     hx-get="/docker/status"
+     hx-trigger="every 5s"
+     hx-swap="outerHTML"
+     x-init="setDockerOnline({{ 'true' if docker_online|default(false) else 'false' }})"
+     data-docker-online="{{ 'true' if docker_online|default(false) else 'false' }}"></div>

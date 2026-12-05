@@ -24,6 +24,8 @@ class SystemMetrics(BaseModel):
     disk_used: int
     disk_total: int
     disk_percent: float
+    disk_read: int = 0
+    disk_write: int = 0
     uptime_seconds: int
     os_name: str
     os_version: str
@@ -63,7 +65,8 @@ class MetricsService:
     def collect(self) -> SystemMetrics:
         memory = psutil.virtual_memory()
         swap = psutil.swap_memory()
-        disk = psutil.disk_usage("/")
+        disk_usage = psutil.disk_usage("/")
+        disk_io = psutil.disk_io_counters()
         load_1, load_5, load_15 = _load_avg()
         os_name, os_version = _read_os_release()
 
@@ -79,9 +82,11 @@ class MetricsService:
             swap_used=int(swap.used),
             swap_total=int(swap.total),
             swap_percent=float(swap.percent),
-            disk_used=int(disk.used),
-            disk_total=int(disk.total),
-            disk_percent=float(disk.percent),
+            disk_used=int(disk_usage.used),
+            disk_total=int(disk_usage.total),
+            disk_percent=float(disk_usage.percent),
+            disk_read=int(disk_io.read_bytes) if disk_io else 0,
+            disk_write=int(disk_io.write_bytes) if disk_io else 0,
             uptime_seconds=max(0, int(time.time() - psutil.boot_time())),
             os_name=os_name or platform.system(),
             os_version=os_version or platform.release(),

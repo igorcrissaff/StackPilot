@@ -3,22 +3,44 @@ tailwind.config = {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Inter', 'sans-serif'],
-                mono: ['JetBrains Mono', 'monospace'],
+                sans: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+                num: ['Sora', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+                mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
             },
             colors: {
-                panel: {
-                    bg: '#0c1017',
-                    sidebar: '#111722',
-                    card: '#161e2e',
-                    cardHover: '#1c2538',
-                    border: '#232f45',
-                    borderLight: '#2c3b56',
-                    blue: '#0ea5e9',
-                    blueDark: '#0284c7',
-                    accent: '#38bdf8'
-                }
-            }
-        }
-    }
+                navy: '#1a0b8f',
+                'navy-deep': '#0f0766',
+                side: '#141733',
+                'side-active': '#242a55',
+                'side-ink': '#c7ccea',
+                'side-dim': '#8389b8',
+                blue: '#1e5aae',
+                sky: '#4fa3de',
+                teal: '#2fbf9b',
+                mint: '#7fe0c8',
+                graphite: '#262626',
+                silver: '#9aa3ae',
+                background: '#f6f7fb',
+                ink: '#15182a',
+                'ink-2': '#4b5165',
+                muted: '#7c8397',
+                border: '#e9ecf3',
+                stroke: '#e9ecf3',
+                success: '#1fa981',
+                warning: '#e8a317',
+                destructive: '#e5484d',
+            },
+            borderRadius: {
+                card: '12px',
+                field: '9px',
+                menu: '8px',
+                seal: '6px',
+            },
+            boxShadow: {
+                card: '0 1px 2px rgba(17,22,55,.05)',
+                'card-hover': '0 10px 34px rgba(17,22,55,.10)',
+                default: '0px 8px 13px -3px rgba(17, 22, 55, 0.06)',
+            },
+        },
+    },
 };

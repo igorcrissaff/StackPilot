@@ -1,14 +1,20 @@
+import json
 from pathlib import Path
 from unittest.mock import MagicMock
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app.dependencies import (
     get_compose_service,
     get_docker_service,
+    get_hub_cache,
+    get_task_service,
 )
 from app.main import app
 from app.services.compose_service import ComposeInfo
-from app.services.docker_service import ContainerInfo
+from app.services.docker_service import ContainerInfo, DockerUnavailableError
+from app.services.task_service import TaskRecord
 
 
 def _authed_client():
@@ -17,16 +23,53 @@ def _authed_client():
     return client
 
 
+class _StubTaskService:
+    def __init__(self):
+        self.calls = []
+        self.fns = []
+
+    def enqueue(self, title, fn):
+        self.calls.append(title)
+        self.fns.append(fn)
+        return TaskRecord(
+            id="t-start",
+            title=title,
+            status="running",
+            created_at="2026-12-05T12:00:00+00:00",
+        )
+
+
+
 def test_favicon_is_served():
     resp = TestClient(app).get("/static/favicon.svg")
     assert resp.status_code == 200
     assert resp.headers["content-type"].startswith("image/svg+xml")
 
 
+def test_favicon_ico_is_served():
+    resp = TestClient(app).get("/favicon.ico")
+    assert resp.status_code == 200
+
+
 def test_metrics_chart_asset_served():
     r = TestClient(app).get("/static/js/metrics_chart.js")
     assert r.status_code == 200
     assert "Chart" in r.text
+
+
+def test_offline_static_assets_served():
+    client = TestClient(app)
+    for path in (
+        "/static/js/tailwind.js",
+        "/static/js/chart.min.js",
+        "/static/js/htmx.min.js",
+        "/static/js/alpine.min.js",
+        "/static/js/alpine-components.js",
+        "/static/js/app.js",
+        "/static/css/app.css",
+    ):
+        r = client.get(path)
+        assert r.status_code == 200
 
 
 def test_dashboard_renders_containers_and_images_metric():
@@ -51,21 +94,91 @@ def test_dashboard_renders_containers_and_images_metric():
         app.dependency_overrides.clear()
 
 
-def test_container_action_and_logs():
+def test_container_action_enqueues_task_and_emits_header():
     mock_docker = MagicMock()
     mock_docker.list_containers.return_value = []
-    mock_docker.get_logs.return_value = "Server started"
+    stub = _StubTaskService()
+    app.dependency_overrides[get_docker_service] = lambda: mock_docker
+    app.dependency_overrides[get_task_service] = lambda: stub
+    try:
+        resp = _authed_client().post("/containers/abc123/restart")
+        assert resp.status_code == 200
+        assert stub.calls == ["Reiniciar container abc123"]
+        payload = json.loads(resp.headers["HX-Trigger"])
+        assert payload["task-started"] == {
+            "id": "t-start",
+            "title": "Reiniciar container abc123",
+            "status": "running",
+        }
+        stub.fns[0]()
+        mock_docker.container_action.assert_called_once_with("abc123", "restart")
+    finally:
+        app.dependency_overrides.clear()
 
+
+@pytest.mark.parametrize(
+    "action,label",
+    [
+        ("start", "Iniciar"),
+        ("stop", "Parar"),
+        ("restart", "Reiniciar"),
+        ("remove", "Remover"),
+    ],
+)
+def test_container_action_titles(action, label):
+    mock_docker = MagicMock()
+    mock_docker.list_containers.return_value = []
+    stub = _StubTaskService()
+    app.dependency_overrides[get_docker_service] = lambda: mock_docker
+    app.dependency_overrides[get_task_service] = lambda: stub
+    try:
+        resp = _authed_client().post(f"/containers/abcdef1234567890/{action}")
+        assert resp.status_code == 200
+        assert stub.calls == [f"{label} container abcdef123456"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_container_action_invalid_does_not_enqueue():
+    mock_docker = MagicMock()
+    mock_docker.list_containers.return_value = []
+    stub = _StubTaskService()
+    app.dependency_overrides[get_docker_service] = lambda: mock_docker
+    app.dependency_overrides[get_task_service] = lambda: stub
+    try:
+        resp = _authed_client().post("/containers/abc123/fly")
+        assert resp.status_code == 200
+        assert stub.calls == []
+        assert "Ação não suportada" in resp.text
+        mock_docker.container_action.assert_not_called()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_container_action_docker_unavailable_still_enqueues():
+    mock_docker = MagicMock()
+    mock_docker.list_containers.side_effect = DockerUnavailableError("daemon offline")
+    stub = _StubTaskService()
+    app.dependency_overrides[get_docker_service] = lambda: mock_docker
+    app.dependency_overrides[get_task_service] = lambda: stub
+    try:
+        resp = _authed_client().post("/containers/abc123/start")
+        assert resp.status_code == 200
+        assert stub.calls == ["Iniciar container abc123"]
+        assert "daemon offline" in resp.text
+        assert "HX-Trigger" in resp.headers
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_container_logs_returns_output():
+    mock_docker = MagicMock()
+    mock_docker.get_logs.return_value = "Server started"
     app.dependency_overrides[get_docker_service] = lambda: mock_docker
     try:
-        client = _authed_client()
-        resp = client.post("/containers/abc123/restart")
+        resp = _authed_client().get("/containers/abc123/logs")
         assert resp.status_code == 200
-        mock_docker.container_action.assert_called_once_with("abc123", "restart")
-
-        resp_logs = client.get("/containers/abc123/logs")
-        assert resp_logs.status_code == 200
-        assert "Server started" in resp_logs.text
+        assert "Server started" in resp.text
     finally:
         app.dependency_overrides.clear()
 
@@ -131,25 +244,39 @@ def test_save_container_compose():
         app.dependency_overrides.clear()
 
 
-def test_deploy_container_compose():
+def test_deploy_container_compose_enqueues_task():
     mock_compose = MagicMock()
     mock_compose.deploy_compose.return_value = (True, "Container webstack-web-1 Started")
-    mock_compose.get_compose_info.return_value = ComposeInfo(
-        container_id="c_123",
-        container_name="my_web",
-        stack_name="webstack",
-        service_name="web",
-        file_path=Path("/opt/stacks/webstack/compose.yaml"),
-        compose_content="services:\n  web:\n    image: nginx:alpine\n",
-        env_content=None,
-        is_generated=False,
-        exists_on_disk=True,
-    )
-
+    stub = _StubTaskService()
+    content = "services:\n  web:\n    image: nginx:alpine\n"
     app.dependency_overrides[get_compose_service] = lambda: mock_compose
+    app.dependency_overrides[get_task_service] = lambda: stub
     try:
-        client = _authed_client()
-        resp = client.post(
+        resp = _authed_client().post(
+            "/containers/c_123/compose",
+            data={"compose_content": content, "env_content": "", "action": "deploy"},
+        )
+        assert resp.status_code == 200
+        assert "Implantação iniciada em segundo plano." in resp.text
+        assert "image: nginx:alpine" in resp.text
+        assert stub.calls == ["Implantar stack do container c_123"]
+        payload = json.loads(resp.headers["HX-Trigger"])
+        assert payload["task-started"]["id"] == "t-start"
+        mock_compose.deploy_compose.assert_not_called()
+        stub.fns[0]()
+        mock_compose.deploy_compose.assert_called_once()
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_deploy_failure_raises_so_task_marks_failed():
+    mock_compose = MagicMock()
+    mock_compose.deploy_compose.return_value = (False, "compose up falhou")
+    stub = _StubTaskService()
+    app.dependency_overrides[get_compose_service] = lambda: mock_compose
+    app.dependency_overrides[get_task_service] = lambda: stub
+    try:
+        resp = _authed_client().post(
             "/containers/c_123/compose",
             data={
                 "compose_content": "services:\n  web:\n    image: nginx:alpine\n",
@@ -158,9 +285,8 @@ def test_deploy_container_compose():
             },
         )
         assert resp.status_code == 200
-        assert "Container webstack-web-1 Started" in resp.text
-        assert "implantada com sucesso" in resp.text
-        mock_compose.deploy_compose.assert_called_once()
+        with pytest.raises(RuntimeError, match="compose up falhou"):
+            stub.fns[0]()
     finally:
         app.dependency_overrides.clear()
 
@@ -193,5 +319,76 @@ def test_save_container_compose_invalid_yaml_returns_error():
         )
         assert resp.status_code == 200
         assert "Erro de sintaxe no YAML" in resp.text
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_task_notifications_dispatch_finished_event():
+    js = Path("app/static/js/alpine-components.js").read_text(encoding="utf-8")
+    assert 'CustomEvent("task-finished"' in js
+    assert "prev === undefined" in js
+
+
+def test_lists_refresh_on_task_finished():
+    mock_docker = MagicMock()
+    mock_docker.list_images.return_value = []
+    mock_docker.list_containers.return_value = []
+    mock_cache = MagicMock()
+    mock_cache.list_used_images.return_value = []
+    app.dependency_overrides[get_docker_service] = lambda: mock_docker
+    app.dependency_overrides[get_hub_cache] = lambda: mock_cache
+    try:
+        client = _authed_client()
+        dashboard = client.get("/")
+        assert dashboard.status_code == 200
+        assert 'hx-trigger="task-finished from:window"' in dashboard.text
+        docker = client.get("/docker")
+        assert docker.status_code == 200
+        assert docker.text.count('hx-trigger="task-finished from:window"') >= 2
+        assert 'hx-sync="this:replace"' in dashboard.text
+        assert 'hx-sync="this:replace"' in docker.text
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_container_action_works_with_real_task_service(tmp_path):
+    from app.services.task_service import TaskService
+
+    mock_docker = MagicMock()
+    mock_docker.list_containers.return_value = []
+    svc = TaskService(tmp_path / "stackpilot.db")
+    app.dependency_overrides[get_docker_service] = lambda: mock_docker
+    app.dependency_overrides[get_task_service] = lambda: svc
+    try:
+        resp = _authed_client().post("/containers/abc123/start")
+        assert resp.status_code == 200
+        tasks = svc.list_tasks()
+        assert len(tasks) == 1
+        assert tasks[0].title == "Iniciar container abc123"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_deploy_works_with_real_task_service(tmp_path):
+    from app.services.task_service import TaskService
+
+    mock_compose = MagicMock()
+    mock_compose.deploy_compose.return_value = (True, "ok")
+    svc = TaskService(tmp_path / "stackpilot.db")
+    app.dependency_overrides[get_compose_service] = lambda: mock_compose
+    app.dependency_overrides[get_task_service] = lambda: svc
+    try:
+        resp = _authed_client().post(
+            "/containers/c_123/compose",
+            data={
+                "compose_content": "services:\n  web:\n    image: nginx:alpine\n",
+                "env_content": "",
+                "action": "deploy",
+            },
+        )
+        assert resp.status_code == 200
+        tasks = svc.list_tasks()
+        assert len(tasks) == 1
+        assert tasks[0].title == "Implantar stack do container c_123"
     finally:
         app.dependency_overrides.clear()

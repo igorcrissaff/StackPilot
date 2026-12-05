@@ -1,10 +1,11 @@
 import asyncio
+import json
 import sqlite3
 from datetime import datetime, timezone
 
 import pytest
 
-from app.services.task_service import TaskService
+from app.services.task_service import TaskRecord, TaskService, task_started_headers
 
 
 def test_enqueue_sync_task_completes(tmp_path):
@@ -68,3 +69,21 @@ def test_mark_interrupted_tasks(tmp_path):
     assert len(tasks) == 1
     assert tasks[0].status == "failed"
     assert tasks[0].finished_at is not None
+
+
+def test_task_started_headers_builds_hx_trigger():
+    record = TaskRecord(
+        id="t1",
+        title="Pull da imagem nginx:latest",
+        status="running",
+        created_at="2026-12-05T12:00:00+00:00",
+    )
+    headers = task_started_headers(record)
+    payload = json.loads(headers["HX-Trigger"])
+    assert payload == {
+        "task-started": {
+            "id": "t1",
+            "title": "Pull da imagem nginx:latest",
+            "status": "running",
+        }
+    }
