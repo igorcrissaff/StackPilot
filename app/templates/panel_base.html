@@ -12,17 +12,17 @@
          @click="closeMobileSidebar()"
          class="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"></div>
 
-    <!-- ===== Sidebar (TailAdmin structure + StackPilot style) ===== -->
+    <!-- ===== Sidebar (TailAdmin structure + Peer style) ===== -->
     <aside :class="sidebarMobile ? 'translate-x-0' : '-translate-x-full'"
            class="sidebar fixed left-0 top-0 z-50 flex h-screen w-[260px] flex-col justify-between overflow-y-hidden duration-300 ease-linear lg:static lg:translate-x-0 shrink-0 select-none">
         <div class="flex flex-col min-h-0 flex-1">
             <!-- Brand Header -->
             <div class="flex items-center justify-between gap-2 px-5 py-4 border-b border-white/10">
                 <a href="/" class="flex items-center gap-3 min-w-0">
-                    <img src="/static/img/peer-icon.png" alt="StackPilot – Mosaic Sistemas"
+                    <img src="/static/img/peer-icon.png" alt="Peer – Mosaic Sistemas"
                          class="w-10 h-10 rounded-lg object-cover shrink-0 ring-1 ring-white/10">
                     <span class="min-w-0">
-                        <span class="block text-white font-extrabold text-lg leading-none tracking-tight">StackPilot</span>
+                        <span class="block text-white font-extrabold text-lg leading-none tracking-tight">Peer</span>
                         <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-side-dim mt-1">Mosaic Sistemas</span>
                     </span>
                 </a>
@@ -155,7 +155,7 @@
                 <span class="text-side-ink" x-show="!dockerOnline" {% if docker_online %}x-cloak{% endif %}>Docker parado</span>
             </div>
             <div class="text-[11px] leading-relaxed text-side-dim">
-                <div class="font-semibold text-side-ink">StackPilot <span class="font-normal">v0.1.0 · Mosaic Sistemas</span></div>
+                <div class="font-semibold text-side-ink">Peer <span class="font-normal">v0.1.0 · Mosaic Sistemas</span></div>
                 <div class="mt-0.5">Copyright &copy; Mosaic Sistemas 2026</div>
             </div>
         </div>

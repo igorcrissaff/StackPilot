@@ -23,6 +23,9 @@
           colors: {
             navy: '#1a0b8f',
             side: '#141733',
+            'side-active': '#242a55',
+            'side-ink': '#c7ccea',
+            'side-dim': '#8389b8',
             blue: '#1e5aae',
             sky: '#4fa3de',
             teal: '#2fbf9b',
@@ -31,6 +34,8 @@
             ink2: '#4b5165',
             muted: '#7c8397',
             border: '#e9ecf3',
+            success: '#1fa981',
+            destructive: '#e5484d',
             background: '#f6f7fb',
           },
           boxShadow: {
@@ -43,219 +48,205 @@
   </script>
 </head>
 <body class="bg-background text-ink font-sans antialiased selection:bg-sky/20">
-  <!-- Navbar -->
-  <header class="sticky top-0 z-50 border-b border-border bg-white/90 backdrop-blur-md">
-    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-      <a href="#" class="flex items-center gap-3 font-bold tracking-tight text-ink">
+  <!-- ===== Topbar (painel style, sem barra lateral) ===== -->
+  <header class="sticky top-0 z-50 flex w-full bg-white border-b border-border shadow-card shrink-0">
+    <div class="mx-auto max-w-6xl flex flex-grow items-center justify-between gap-4 px-4 py-3 md:px-6 2xl:px-8">
+      <a href="#" class="flex items-center gap-3 min-w-0">
         <img src="./peer-icon.png" alt="Peer – Mosaic Sistemas" class="h-9 w-9 rounded-lg object-cover ring-1 ring-border">
-        <span class="flex flex-col leading-none">
-          <span class="text-lg">Peer</span>
-          <span class="text-[9px] font-semibold uppercase tracking-[0.18em] text-muted mt-0.5">Mosaic Sistemas</span>
+        <span class="min-w-0">
+          <span class="block text-ink font-extrabold text-lg leading-none tracking-tight">Peer</span>
+          <span class="block text-[10px] font-semibold uppercase tracking-[0.18em] text-muted mt-1">Mosaic Sistemas</span>
         </span>
       </a>
+
       <nav class="hidden items-center gap-6 text-sm font-medium text-ink2 md:flex">
         <a href="#recursos" class="transition hover:text-ink">Recursos</a>
         <a href="#arquitetura" class="transition hover:text-ink">Arquitetura</a>
+        <a href="#documentacao" class="transition hover:text-ink">Documentação</a>
         <a href="#quickstart" class="transition hover:text-ink">Quick Start</a>
-        <a href="https://github.com/igorcrissaff/StackPilot" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-border bg-white px-3.5 py-1.5 text-ink2 transition hover:bg-background">
-          GitHub
-        </a>
       </nav>
+
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <a href="https://github.com/igorcrissaff/StackPilot" target="_blank" rel="noopener noreferrer" class="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background/70 text-ink-2 hover:text-blue hover:border-blue/40 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </a>
+        <a href="#quickstart" class="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-navy text-white hover:brightness-95 transition">
+          Começar
+        </a>
+      </div>
     </div>
   </header>
 
-  <main>
+  <main class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pb-24">
     <!-- Hero -->
     <section class="relative overflow-hidden border-b border-border py-20 sm:py-28">
-      <div class="relative mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="mx-auto max-w-3xl text-center">
-          <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-teal/30 bg-teal/10 px-3 py-1 text-xs font-semibold text-teal">
-            <span class="relative flex h-2 w-2">
-              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal opacity-70"></span>
-              <span class="relative inline-flex h-2 w-2 rounded-full bg-teal"></span>
-            </span>
-            Open Source • Python + FastAPI + HTMX
-          </div>
-          <h1 class="text-4xl font-extrabold tracking-tight text-ink sm:text-6xl">
-            Controle total do seu <span class="text-navy">Homelab</span> sem peso extra.
-          </h1>
-          <p class="mt-6 text-lg leading-relaxed text-ink2">
-            Um painel leve para entusiastas de homelab e gestores de TI gerenciarem containers, stacks Compose e imagens Docker — rodando com baixo consumo em Raspberry Pi, mini PCs ou WSL2.
-          </p>
-          <div class="mt-10 flex flex-wrap items-center justify-center gap-4">
-            <a href="#quickstart" class="rounded-lg bg-navy px-6 py-3 text-sm font-semibold text-white shadow-card transition hover:brightness-110">
-              Começar em 2 minutos
-            </a>
-            <a href="https://github.com/igorcrissaff/StackPilot" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-border bg-white px-6 py-3 text-sm font-semibold text-ink2 shadow-card transition hover:bg-background">
-              Ver código no GitHub
-            </a>
-          </div>
+      <div class="relative mx-auto max-w-3xl text-center">
+        <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-teal/30 bg-teal/10 px-3 py-1 text-xs font-semibold text-teal">
+          <span class="relative flex h-2 w-2">
+            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal opacity-70"></span>
+            <span class="relative inline-flex h-2 w-2"></span>
+          </span>
+          Open Source • Python + FastAPI + HTMX
         </div>
+        <h1 class="text-4xl font-extrabold tracking-tight text-ink sm:text-6xl">
+          Controle total do seu <span class="text-navy">Homelab</span> sem peso extra.
+        </h1>
+        <p class="mt-6 text-lg leading-relaxed text-ink2">
+          Um painel leve para entusiastas de homelab e gestores de TI gerenciarem containers, stacks Compose e imagens Docker — rodando com baixo consumo em Raspberry Pi, mini PCs ou WSL2.
+        </p>
+        <div class="mt-10 flex flex-wrap items-center justify-center gap-4">
+          <a href="#quickstart" class="rounded-lg bg-navy px-6 py-3 text-sm font-semibold text-white shadow-card transition hover:brightness-110">
+            Começar em 2 minutos
+          </a>
+          <a href="https://github.com/igorcrissaff/StackPilot" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-border bg-white px-6 py-3 text-sm font-semibold text-ink-2 shadow-card transition hover:bg-background">
+            Ver código no GitHub
+          </a>
+        </div>
+      </div>
 
-        <div class="mt-16 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <div class="rounded-xl border border-border bg-white p-4 shadow-card">
-            <p class="text-xs font-semibold text-muted">Runtime</p>
-             <p class="mt-1 text-xl font-bold text-ink font-num">Python 3.14+</p>
-            <p class="mt-1 text-xs text-teal">Zero Node.js</p>
-          </div>
-          <div class="rounded-xl border border-border bg-white p-4 shadow-card">
-            <p class="text-xs font-semibold text-muted">Containers</p>
-            <p class="mt-1 text-xl font-bold text-ink">Docker Socket</p>
-            <p class="mt-1 text-xs text-blue">Start, Stop &amp; Logs</p>
-          </div>
-          <div class="rounded-xl border border-border bg-white p-4 shadow-card">
-            <p class="text-xs font-semibold text-muted">Stacks</p>
-            <p class="mt-1 text-xl font-bold text-ink">Compose Editor</p>
-            <p class="mt-1 text-xs text-blue">Estilo Dockge</p>
-          </div>
-          <div class="rounded-xl border border-border bg-white p-4 shadow-card">
-            <p class="text-xs font-semibold text-muted">Imagens</p>
-            <p class="mt-1 text-xl font-bold text-ink">Docker Hub</p>
-            <p class="mt-1 text-xs text-teal">Pull &amp; Remove</p>
-          </div>
+      <div class="mt-16 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div class="rounded-xl border border-border bg-white p-4 shadow-card">
+          <p class="text-xs font-semibold text-muted">Runtime</p>
+          <p class="mt-1 text-xl font-bold text-ink font-num">Python 3.14+</p>
+          <p class="mt-1 text-xs text-teal">Zero Node.js</p>
+        </div>
+        <div class="rounded-xl border border-border bg-white p-4 shadow-card">
+          <p class="text-xs font-semibold text-muted">Containers</p>
+          <p class="mt-1 text-xl font-bold text-ink">Docker Socket</p>
+          <p class="mt-1 text-xs text-blue">Start, Stop &amp; Logs</p>
+        </div>
+        <div class="rounded-xl border border-border bg-white p-4 shadow-card">
+          <p class="text-xs font-semibold text-muted">Stacks</p>
+          <p class="mt-1 text-xl font-bold text-ink">Compose Editor</p>
+          <p class="mt-1 text-xs text-blue">Estilo Dockge</p>
+        </div>
+        <div class="rounded-xl border border-border bg-white p-4 shadow-card">
+          <p class="text-xs font-semibold text-muted">Imagens</p>
+          <p class="mt-1 text-xl font-bold text-ink">Docker Hub</p>
+          <p class="mt-1 text-xs text-teal">Pull &amp; Remove</p>
         </div>
       </div>
     </section>
 
     <!-- Recursos -->
     <section id="recursos" class="border-b border-border py-20">
-      <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="max-w-2xl">
-          <h2 class="text-3xl font-bold tracking-tight text-ink">Tudo o que você precisa em um só painel</h2>
-          <p class="mt-3 text-ink2">Inspirado no Portainer e no Dockge, mas construído para ser simples de manter, auditar e rodar em hardware modesto.</p>
+      <div class="mx-auto max-w-2xl">
+        <h2 class="text-3xl font-bold tracking-tight text-ink">Tudo o que você precisa em um só painel</h2>
+        <p class="mt-3 text-ink2">Inspirado no Portainer e no Dockge, mas construído para ser simples de manter, auditar e rodar em hardware modesto.</p>
+      </div>
+      <div class="mt-12 grid gap-6 md:grid-cols-2">
+        <div class="rounded-xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
+          <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-blue/10 text-blue">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2v4a2 2 0 012 2zM5 12a2 2 0 012 2v4a2 2 0 012 2v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4a2 2 0 012-2z"/></svg>
+          </div>
+          <h3 class="text-lg font-bold text-ink">Gerenciamento de Containers</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink2">
+            Liste, inicie, pare, reinicie, remova e acompanhe logs via <code class="rounded bg-background px-1.5 py-0.5 text-blue font-mono text-[12px]">/var/run/docker.sock</code> com filtro instantâneo.
+          </p>
         </div>
-        <div class="mt-12 grid gap-6 md:grid-cols-2">
-          <div class="rounded-2xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
-            <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-blue/10 text-blue">
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2" /></svg>
-            </div>
-            <h3 class="text-lg font-bold text-ink">Gerenciamento de Containers</h3>
-            <p class="mt-2 text-sm leading-relaxed text-ink2">
-              Liste, inicie, pare, reinicie, remova e acompanhe logs via <code class="rounded bg-background px-1.5 py-0.5 text-blue font-mono text-[12px]">/var/run/docker.sock</code> com filtro instantâneo.
-            </p>
-          </div>
 
-          <div class="rounded-2xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
-            <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-teal/10 text-teal">
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
-            </div>
-            <h3 class="text-lg font-bold text-ink">Docker Hub &amp; Criação de Stacks</h3>
-            <p class="mt-2 text-sm leading-relaxed text-ink2">
-              Pesquise imagens no Docker Hub, escolha tags com cache local em SQLite, gere um <code class="rounded bg-background px-1.5 py-0.5 text-teal font-mono text-[12px]">compose.yaml</code> inicial e faça deploy direto da interface.
-            </p>
+        <div class="rounded-xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
+          <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-teal/10 text-teal">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
+          <h3 class="text-lg font-bold text-ink">Docker Hub &amp; Criação de Stacks</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink2">
+            Pesquise imagens no Docker Hub, escolha tags com cache local em SQLite, gere um <code class="rounded bg-background px-1.5 py-0.5 text-teal font-mono text-[12px]">compose.yaml</code> inicial e faça deploy direto da interface.
+          </p>
+        </div>
 
-          <div class="rounded-2xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
-            <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-            </div>
-            <h3 class="text-lg font-bold text-ink">Editor Docker Compose</h3>
-            <p class="mt-2 text-sm leading-relaxed text-ink2">
-              Edite arquivos <code class="rounded bg-background px-1.5 py-0.5 text-amber-600 font-mono text-[12px]">compose.yaml</code> e variáveis <code class="rounded bg-background px-1.5 py-0.5 text-amber-600 font-mono text-[12px]">.env</code> com validação de sintaxe YAML e deploy imediato.
-            </p>
+        <div class="rounded-xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
+          <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 text-amber-600">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a1 1 0 112.828 0L11.828 15H9v-2.828l8.586-8.586"/></svg>
           </div>
+          <h3 class="text-lg font-bold text-ink">Editor Docker Compose</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink2">
+            Edite arquivos <code class="rounded bg-background px-1.5 py-0.5 text-amber-600 font-mono text-[12px]">compose.yaml</code> e variáveis <code class="rounded bg-background px-1.5 py-0.5 text-amber-600 font-mono text-[12px]">.env</code> com validação de sintaxe YAML e deploy imediato.
+          </p>
+        </div>
 
-          <div class="rounded-2xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
-            <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" /></svg>
-            </div>
-            <h3 class="text-lg font-bold text-ink">Imagens Docker</h3>
-            <p class="mt-2 text-sm leading-relaxed text-ink2">
-              Liste imagens locais, busque no Docker Hub, baixe e atualize tags e remova imagens antigas com confirmação — tudo direto do painel.
-            </p>
+        <div class="rounded-xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
+          <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
           </div>
+          <h3 class="text-lg font-bold text-ink">Imagens Docker</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink2">
+            Liste imagens locais, busque no Docker Hub, baixe e atualize tags e remova imagens antigas com confirmação — tudo direto do painel.
+          </p>
+        </div>
 
-          <div class="rounded-2xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
-            <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-sky/10 text-sky">
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
-            </div>
-            <h3 class="text-lg font-bold text-ink">Métricas do Host &amp; Histórico</h3>
-            <p class="mt-2 text-sm leading-relaxed text-ink2">
-              Monitore CPU, memória RAM e disco em tempo real com gráficos históricos em SQLite e retenção configurável nas configurações.
-            </p>
+        <div class="rounded-xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
+          <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-sky/10 text-sky">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 012 2v10m-6 0a2 2 0 012 2v10a2 2 0 012 2"/></svg>
           </div>
+          <h3 class="text-lg font-bold text-ink">Métricas do Host &amp; Histórico</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink2">
+            Monitore CPU, memória RAM e disco em tempo real com gráficos históricos em SQLite e retenção configurável nas configurações.
+          </p>
+        </div>
 
-          <div class="rounded-2xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
-            <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-mint/20 text-teal">
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>
-            </div>
-            <h3 class="text-lg font-bold text-ink">Tarefas em Segundo Plano</h3>
-            <p class="mt-2 text-sm leading-relaxed text-ink2">
-              Acompanhe downloads de imagens e operações longas disparadas pelo painel sem travar a navegação, com atualização automática.
-            </p>
+        <div class="rounded-xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
+          <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-mint/20 text-teal">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 012 2v10a2 2 0 012 2"/></svg>
           </div>
+          <h3 class="text-lg font-bold text-ink">Tarefas em Segundo Plano</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink2">
+            Acompanhe downloads de imagens e operações longas disparadas pelo painel sem travar a navegação, com atualização automática.
+          </p>
         </div>
       </div>
     </section>
 
     <!-- Arquitetura -->
     <section id="arquitetura" class="border-b border-border py-20">
-      <div class="mx-auto max-w-6xl px-4 sm:px-6">
-        <div class="grid items-center gap-12 lg:grid-cols-2">
-          <div>
-            <h2 class="text-3xl font-bold tracking-tight text-ink">Arquitetura enxuta e fácil de auditar</h2>
-            <p class="mt-4 text-ink2 leading-relaxed">
-              Sem pipelines de build complexos ou dezenas de dependências Node.js. O Peer usa FastAPI, Jinja2, HTMX e Tailwind CSS para entregar uma interface reativa com consumo mínimo de memória.
-            </p>
-            <ul class="mt-6 space-y-3 text-sm text-ink2">
-              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-blue"></span>Backend assíncrono em FastAPI + Pydantic Settings</li>
-              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-blue"></span>Cache local em SQLite para buscas do Docker Hub</li>
-              <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-blue"></span>Autenticação simples de administrador via cookie assinado</li>
-            </ul>
-          </div>
-          <div class="rounded-2xl border border-border bg-side p-6 font-mono text-xs text-side-ink shadow-xl" style="background-color:#141733">
-            <div class="mb-3 flex items-center gap-2 border-b border-white/10 pb-3 text-side-dim">
-              <span class="h-2.5 w-2.5 rounded-full bg-rose-400/80"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-amber-400/80"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-emerald-400/80"></span>
-              <span class="ml-2">app/</span>
-            </div>
-            <pre class="overflow-x-auto leading-relaxed">├── main.py          # FastAPI app &amp; dashboard
-├── auth.py          # Sessão cookie assinada
-├── routers/
-│   ├── containers.py         # Rotas HTMX para containers, logs e edição de compose
-│   ├── docker.py             # Página /docker (abas Images/Containers), busca no Hub, tags, criação de stacks
-│   ├── metrics.py            # Métricas do host (CPU/RAM/disco), gráficos, histórico
-│   ├── settings.py           # Configurações do painel
-│   └── tasks.py              # Tarefas em segundo plano (downloads, deploys)
+      <div class="mx-auto max-w-2xl">
+        <h2 class="text-3xl font-bold tracking-tight text-ink">Arquitetura enxuta e fácil de auditar</h2>
+        <p class="mt-4 text-ink2 leading-relaxed">
+          Sem pipelines de build complexos ou dezenas de dependências Node.js. O Peer usa FastAPI, Jinja2, HTMX e Tailwind CSS para entregar uma interface reativa com consumo mínimo de memória.
+        </p>
+        <ul class="mt-6 space-y-3 text-sm text-ink2">
+          <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-blue"></span>Backend assíncrono em FastAPI + Pydantic Settings</li>
+          <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-blue"></span>Cache local em SQLite para buscas do Docker Hub</li>
+          <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-blue"></span>Autenticação simples de administrador via cookie assinado</li>
+        </ul>
+      </div>
+    </section>
 
-├── services/
-│   ├── compose_service.py    # Gerenciamento, validação e deploy de compose/stacks (Dockge-style)
-│   ├── docker_service.py     # Wrapper do docker-py com tratamento de erros
-│   ├── dockerhub_service.py  # Cliente da API do Docker Hub (busca e tags)
-│   ├── hub_cache.py          # Cache SQLite de buscas/tags e imagens já usadas
-│   ├── metrics_service.py    # Coleta e agregação de métricas do host (psutil)
-│   ├── metrics_history.py    # Persistência e consulta de histórico de métricas (SQLite)
-│   ├── metrics_settings.py   # Configurações de métricas (intervalo, retenção)
-│   └── task_service.py       # Gerenciamento de tarefas assíncronas em background
-
-└── templates/       # Jinja2 + HTMX + Tailwind</pre>
-          </div>
-        </div>
+    <!-- Documentação técnica -->
+    <section id="documentacao" class="py-20">
+      <div class="mx-auto max-w-2xl">
+        <h2 class="text-3xl font-bold tracking-tight text-ink">Documentação técnica</h2>
+        <p class="mt-3 text-ink2">Detalhes de stack, decisões de projeto e roadmap.</p>
+      </div>
+      <div class="mt-10 rounded-xl border border-border bg-background p-6">
+        <ul class="grid gap-2 text-sm text-ink2 sm:grid-cols-2">
+          <li><a href="https://github.com/igorcrissaff/StackPilot/blob/main/docs/TECNOLOGIAS.md" target="_blank" rel="noopener noreferrer" class="text-blue hover:underline">Tecnologias &amp; Versões</a></li>
+          <li><a href="https://github.com/igorcrissaff/StackPilot/blob/main/docs/DECISOES-TECNICAS.md" target="_blank" rel="noopener noreferrer" class="text-blue hover:underline">Decisões Técnicas &amp; Trade-offs</a></li>
+          <li><a href="https://github.com/igorcrissaff/StackPilot/blob/main/docs/PLANOS-FUTUROS.md" target="_blank" rel="noopener noreferrer" class="text-blue hover:underline">Planos Futuros (Roadmap)</a></li>
+          <li><a href="https://github.com/igorcrissaff/StackPilot/tree/main/docs/superpowers/specs" target="_blank" rel="noopener noreferrer" class="text-blue hover:underline">Specs de Implementação</a></li>
+        </ul>
       </div>
     </section>
 
     <!-- Quick Start -->
     <section id="quickstart" class="py-20">
-      <div class="mx-auto max-w-4xl px-4 sm:px-6">
+      <div class="mx-auto max-w-4xl">
         <div class="text-center">
           <h2 class="text-3xl font-bold tracking-tight text-ink">Suba em minutos</h2>
           <p class="mt-3 text-ink2">Escolha rodar via Docker Compose ou nativamente no WSL2.</p>
         </div>
-
         <div class="mt-10 space-y-6">
           <div class="rounded-2xl border border-border bg-white p-6 shadow-card">
             <div class="flex items-center justify-between">
               <h3 class="font-bold text-ink">Via Docker Compose</h3>
               <span class="rounded bg-blue/10 px-2.5 py-0.5 text-xs font-semibold text-blue">Recomendado</span>
             </div>
-            <pre class="mt-4 overflow-x-auto rounded-xl p-4 font-mono text-sm text-side-ink" style="background-color:#141733"><code>git clone https://github.com/igorcrissaff/StackPilot.git
+            <pre class="mt-4 overflow-x-auto rounded-xl p-4 font-mono text-sm text-ink" style="background-color:#141733"><code>git clone https://github.com/igorcrissaff/StackPilot.git
 cd StackPilot
 cp .env.example .env
 docker compose up -d</code></pre>
             <p class="mt-3 text-xs text-ink2">Acesse <code class="text-ink font-mono">http://localhost:8000</code> após iniciar os containers.</p>
           </div>
-
           <div class="rounded-2xl border border-border bg-white p-6 shadow-card">
             <div class="flex items-center justify-between">
               <h3 class="font-bold text-ink">Nativamente no WSL2</h3>
@@ -270,12 +261,13 @@ docker compose up -d</code></pre>
     </section>
   </main>
 
+  <!-- Footer -->
   <footer class="border-t border-border py-10 text-center text-sm text-muted">
-    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
-      <p>Peer — Desenvolvido por <a href="https://github.com/igorcrissaff" target="_blank" rel="noopener noreferrer" class="text-ink2 hover:text-ink">Mosaic Sistemas e Soluções</a></p>
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col items-center justify-between gap-4 sm:flex-row">
+      <p>Peer — Desenvolvido por <a href="https://github.com/igorcrissaff" target="_blank" rel="noopener noreferrer" class="hover:text-ink">Mosaic Sistemas e Soluções</a></p>
       <div class="flex gap-6">
-        <a href="https://github.com/igorcrissaff/StackPilot/blob/main/README.md" target="_blank" rel="noopener noreferrer" class="hover:text-ink2">Documentação</a>
-        <a href="https://github.com/igorcrissaff/StackPilot" target="_blank" rel="noopener noreferrer" class="hover:text-ink2">Repositório</a>
+        <a href="https://github.com/igorcrissaff/StackPilot/blob/main/README.md" target="_blank" rel="noopener noreferrer" class="hover:text-ink">Documentação</a>
+        <a href="https://github.com/igorcrissaff/StackPilot" target="_blank" rel="noopener noreferrer" class="hover:text-ink">Repositório</a>
       </div>
     </div>
   </footer>

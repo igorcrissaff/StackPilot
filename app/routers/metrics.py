@@ -126,7 +126,7 @@ def export_metrics(
             ]
         )
 
-    filename = f"stackpilot-metrics-{datetime.now(timezone.utc):%Y%m%d}.csv"
+    filename = f"peer-metrics-{datetime.now(timezone.utc):%Y%m%d}.csv"
     return StreamingResponse(
         iter([buffer.getvalue()]),
         media_type="text/csv",

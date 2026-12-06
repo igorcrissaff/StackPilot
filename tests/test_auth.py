@@ -35,7 +35,7 @@ def test_login_valid_credentials_and_logout():
 
         resp_dash = client.get("/")
         assert resp_dash.status_code == 200
-        assert "StackPilot" in resp_dash.text
+        assert "Peer" in resp_dash.text
 
         resp_logout = client.post("/logout", follow_redirects=False)
         assert resp_logout.status_code == 303

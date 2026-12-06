@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <script src="/static/js/htmx.min.js"></script>
+    <script defer src="/static/js/alpine-components.js"></script>
+    <script defer src="/static/js/alpine.min.js"></script>
+</head>
+<body>
+    <div x-data="taskNotifications()"
+         @task-started.window="onTaskStarted($event.detail)"
+         data-testid="task-toasts">
+        <template x-for="toast in toasts" :key="toast.key">
+            <div class="toast" x-text="toast.title + ' :: ' + toast.message"></div>
+        </template>
+    </div>
+    <div id="image-list"></div>
+    <div id="debug" style="font-family:monospace"></div>
+    <script>
+        window.addEventListener("task-started", function (e) {
+            document.getElementById("debug").textContent += "GOT_EVENT " + JSON.stringify(e.detail) + " || ";
+        });
+        window.addEventListener("htmx:afterRequest", function (e) {
+            try {
+                var h = e.detail.xhr.getResponseHeader("HX-Trigger");
+                if (h) { document.getElementById("debug").textContent += "HDR " + h + " || "; }
+            } catch (err) {}
+        });
+        window.addEventListener("load", function () {
+            fetch("/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: "username=admin&password=admin",
+                credentials: "same-origin"
+            }).then(function () {
+                setTimeout(function () {
+                    htmx.ajax("POST", "/docker/images/pull", {
+                        values: { image: "nginx:alpine" },
+                        target: "#image-list",
+                        swap: "innerHTML"
+                    });
+                }, 300);
+            });
+        });
+    </script>
+</body>
+</html>

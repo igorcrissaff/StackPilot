@@ -1,5 +1,5 @@
 [project]
-name = "stackpilot"
+name = "peer"
 version = "0.1.0"
 description = "Lightweight Docker container and image control panel"
 requires-python = ">=3.14"

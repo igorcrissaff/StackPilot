@@ -1,8 +1,8 @@
-# StackPilot
+# Peer
 
 [![CI](https://github.com/igorcrissaff/StackPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/igorcrissaff/StackPilot/actions/workflows/ci.yml)
 
-Painel de controle leve para servidores domésticos (homelab) em Python, com foco em gerenciar containers, stacks e imagens Docker. Internamente chamado de **Peer**.
+Painel de controle leve para servidores domésticos (homelab) em Python, com foco em gerenciar containers, stacks e imagens Docker.
 
 ## Objetivos
 
@@ -84,6 +84,20 @@ Acesse `http://localhost:8000` e faça login com as credenciais de `.env`. O cac
 ### Rodando nativamente em WSL2
 
 Veja [docs/deploy-wsl.md](docs/deploy-wsl.md) para rodar o StackPilot como processo nativo numa distro WSL2, com acesso direto ao Docker Engine.
+
+## Documentação
+
+A documentação completa está em `docs/`:
+
+- [README.md](README.md) — visão geral do projeto
+- [TECNOLOGIAS.md](TECNOLOGIAS.md) — tecnologias e versões
+- [DECISOES-TECNICAS.md](DECISOES-TECNICAS.md) — decisões técnicas e trade-offs
+- [PLANOS-FUTUROS.md](PLANOS-FUTUROS.md) — roadmap candidato (short / medium / long term)
+- [superpowers/specs/](docs/superpowers/specs/) — specs de implementação
+- [deploy-wsl.md](deploy-wsl.md) — deploy nativo WSL2
+- [PADRAO-VISUAL-INTERFACES.md](PADRAO-VISUAL-INTERFACES.md) — padrão visual
+
+Seu painel público: [index.html](docs/pages/index.html)
 
 ## Configuração
 
