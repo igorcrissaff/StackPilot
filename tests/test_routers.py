@@ -89,9 +89,10 @@ def test_dashboard_renders_containers_and_images_metric():
     try:
         resp = _authed_client().get("/")
         assert resp.status_code == 200
-        assert "jellyfin" in resp.text
         assert "Compose Stacks" in resp.text
         assert "Imagens" in resp.text
+        assert 'id="containers-section"' not in resp.text
+        assert "jellyfin" not in resp.text
         assert "Traefik Routes" not in resp.text
         assert 'href="/settings"' in resp.text
         assert 'href="/docker"' in resp.text
@@ -345,14 +346,14 @@ def test_lists_refresh_on_task_finished():
     app.dependency_overrides[get_hub_cache] = lambda: mock_cache
     try:
         client = _authed_client()
-        dashboard = client.get("/")
-        assert dashboard.status_code == 200
-        assert 'hx-trigger="task-finished from:window"' in dashboard.text
+        containers_page = client.get("/containers")
+        assert containers_page.status_code == 200
+        assert 'hx-trigger="task-finished from:window"' in containers_page.text
+        assert 'hx-sync="this:replace"' in containers_page.text
         docker = client.get("/docker")
         assert docker.status_code == 200
+        assert 'hx-get="/containers/list"' in docker.text
         assert docker.text.count('hx-trigger="task-finished from:window"') >= 2
-        assert 'hx-sync="this:replace"' in dashboard.text
-        assert 'hx-sync="this:replace"' in docker.text
     finally:
         app.dependency_overrides.clear()
 
@@ -398,3 +399,57 @@ def test_deploy_works_with_real_task_service(tmp_path):
         assert tasks[0].title == "Implantar stack do container c_123"
     finally:
         app.dependency_overrides.clear()
+
+
+def test_containers_page_renders_list():
+    mock_docker = MagicMock()
+    mock_docker.list_containers.return_value = [
+        ContainerInfo(id="1234567890ab", short_id="1234567890ab", name="web", image="nginx:latest", status="running", stack="site")
+    ]
+    mock_docker.is_available.return_value = True
+    app.dependency_overrides[get_docker_service] = lambda: mock_docker
+    try:
+        resp = _authed_client().get("/containers")
+        assert resp.status_code == 200
+        assert 'id="containers-section"' in resp.text
+        assert 'hx-get="/containers/list"' in resp.text
+        assert "web" in resp.text
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_containers_list_partial_has_no_page_shell():
+    mock_docker = MagicMock()
+    mock_docker.list_containers.return_value = [
+        ContainerInfo(id="1234567890ab", short_id="1234567890ab", name="web", image="nginx:latest", status="running")
+    ]
+    app.dependency_overrides[get_docker_service] = lambda: mock_docker
+    try:
+        resp = _authed_client().get("/containers/list")
+        assert resp.status_code == 200
+        assert "web" in resp.text
+        assert "<aside" not in resp.text
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_containers_page_handles_docker_unavailable():
+    mock_docker = MagicMock()
+    mock_docker.list_containers.side_effect = DockerUnavailableError("daemon offline")
+    mock_docker.is_available.return_value = False
+    app.dependency_overrides[get_docker_service] = lambda: mock_docker
+    try:
+        resp = _authed_client().get("/containers")
+        assert resp.status_code == 200
+        assert "<aside" in resp.text
+        assert "daemon offline" in resp.text
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_containers_pages_require_auth():
+    client = TestClient(app)
+    for path in ("/containers", "/containers/list"):
+        resp = client.get(path, follow_redirects=False)
+        assert resp.status_code == 303
+        assert resp.headers["location"] == "/login"

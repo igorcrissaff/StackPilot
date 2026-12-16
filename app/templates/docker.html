@@ -34,7 +34,7 @@
         <section id="pane-containers" x-show="tab === 'containers'" x-cloak>
             <div class="rounded-xl border border-border bg-white p-5 shadow-card">
                 <div id="container-list"
-                     hx-get="/containers"
+                     hx-get="/containers/list"
                      hx-trigger="task-finished from:window"
                      hx-target="#container-list"
                      hx-swap="innerHTML"

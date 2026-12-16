@@ -104,39 +104,6 @@
     <section id="server-charts-section">
         {% include "partials/system_charts.html" %}
     </section>
-
-    <!-- Containers -->
-    <div class="section-title">Containers</div>
-    <section id="containers-section" class="rounded-xl border border-border bg-white p-5 sm:p-6 shadow-card">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-border">
-            <div>
-                <h2 class="text-[15.5px] font-bold text-ink">Instâncias Docker</h2>
-                <p class="text-[12px] text-muted">Gerenciamento de ciclo de vida, logs e arquivos Docker Compose.</p>
-            </div>
-            <button type="button"
-                    hx-get="/containers"
-                    hx-target="#container-list"
-                    hx-swap="innerHTML"
-                    class="btn btn-outline btn-sm">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                </svg>
-                Atualizar
-            </button>
-        </div>
-
-        <div id="container-list"
-             hx-get="/containers"
-             hx-trigger="task-finished from:window"
-             hx-target="#container-list"
-             hx-swap="innerHTML"
-             hx-sync="this:replace">
-            {% include "partials/container_list.html" %}
-        </div>
-
-        <div id="container-compose" class="mt-4"></div>
-        <div id="container-logs" class="mt-4"></div>
-    </section>
 </main>
 {% endblock %}
 {% block scripts %}

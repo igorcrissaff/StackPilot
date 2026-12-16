@@ -28,6 +28,33 @@ _CONTAINER_ACTION_LABELS = {
 
 
 @router.get("", response_class=HTMLResponse)
+def containers_page(
+    request: Request,
+    user: str = Depends(require_auth),
+    docker_svc: DockerService = Depends(get_docker_service),
+):
+    error = None
+    containers = []
+    try:
+        containers = docker_svc.list_containers()
+    except DockerUnavailableError as exc:
+        error = str(exc)
+    docker_online = bool(docker_svc.is_available())
+    stacks_count = len({c.stack for c in containers if getattr(c, "stack", None)})
+    return templates.TemplateResponse(
+        request,
+        "containers.html",
+        {
+            "user": user,
+            "containers": containers,
+            "error": error,
+            "docker_online": docker_online,
+            "stacks_count": stacks_count,
+        },
+    )
+
+
+@router.get("/list", response_class=HTMLResponse)
 def list_containers(
     request: Request,
     user: str = Depends(require_auth),
