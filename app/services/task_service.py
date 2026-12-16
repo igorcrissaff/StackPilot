@@ -121,11 +121,19 @@ class TaskService:
         return record
 
     def retry(self, task_id: str) -> TaskRecord | None:
-        entry = self._retryable.pop(task_id, None)
-        if entry is None:
+        entry = self._retryable.get(task_id)
+        if entry is None or self._task_status(task_id) != "failed":
             return None
+        self._retryable.pop(task_id, None)
         title, fn = entry
         return self.enqueue(title, fn)
+
+    def _task_status(self, task_id: str) -> str | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT status FROM tasks WHERE id = ?", (task_id,)
+            ).fetchone()
+        return row["status"] if row else None
 
     def list_tasks(self, limit: int = 50) -> list[TaskRecord]:
         self.init_db()
@@ -141,7 +149,7 @@ class TaskService:
                 status=row["status"],
                 created_at=row["created_at"],
                 finished_at=row["finished_at"],
-                retryable=row["id"] in self._retryable,
+                retryable=row["status"] == "failed" and row["id"] in self._retryable,
             )
             for row in rows
         ]

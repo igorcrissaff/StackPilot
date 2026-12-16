@@ -136,3 +136,37 @@ def test_retry_unknown_task_returns_none(tmp_path):
     svc = TaskService(tmp_path / "stackpilot.db")
     svc.init_db()
     assert svc.retry("missing") is None
+
+
+def test_retry_running_task_returns_none(tmp_path):
+    svc = TaskService(tmp_path / "stackpilot.db")
+    svc.init_db()
+    svc._insert_task(
+        TaskRecord(
+            id="t-run",
+            title="Ação em andamento",
+            status="running",
+            created_at="2026-12-16T12:00:00+00:00",
+        )
+    )
+    svc._retryable["t-run"] = ("Ação em andamento", lambda: None)
+
+    assert svc.retry("t-run") is None
+    assert len(svc.list_tasks()) == 1
+
+
+def test_running_task_not_marked_retryable(tmp_path):
+    svc = TaskService(tmp_path / "stackpilot.db")
+    svc.init_db()
+    svc._insert_task(
+        TaskRecord(
+            id="t-run",
+            title="Ação em andamento",
+            status="running",
+            created_at="2026-12-16T12:00:00+00:00",
+        )
+    )
+    svc._retryable["t-run"] = ("Ação em andamento", lambda: None)
+
+    tasks = svc.list_tasks()
+    assert tasks[0].retryable is False
