@@ -79,3 +79,89 @@ def test_panel_shell_renders_toast_container(auth_client):
     assert resp.status_code == 200
     assert 'data-testid="task-toasts"' in resp.text
     assert "taskNotifications" in resp.text
+
+
+def _retryable_failed_task(svc, task_id="t-old", title="Remover imagem quebrada"):
+    from app.services.task_service import TaskRecord
+
+    svc._insert_task(
+        TaskRecord(
+            id=task_id,
+            title=title,
+            status="failed",
+            created_at="2026-12-16T12:00:00+00:00",
+        )
+    )
+    svc._retryable[task_id] = (title, lambda: None)
+
+
+def test_retry_failed_task_enqueues_new_task(auth_client, tmp_path):
+    import json
+
+    from app.auth import require_csrf
+    from app.services.task_service import TaskService
+
+    svc = TaskService(tmp_path / "stackpilot.db")
+    svc.init_db()
+    _retryable_failed_task(svc)
+    app.state.task_service = svc
+    app.dependency_overrides[require_csrf] = lambda: None
+
+    resp = auth_client.post("/tasks/t-old/retry")
+
+    assert resp.status_code == 200
+    assert "Tentar novamente" not in resp.text
+    payload = json.loads(resp.headers["HX-Trigger"])
+    assert payload["task-started"]["title"] == "Remover imagem quebrada"
+    assert len(svc.list_tasks()) == 2
+
+
+def test_retry_unknown_task_returns_current_list(auth_client, tmp_path):
+    from app.auth import require_csrf
+    from app.services.task_service import TaskService
+
+    svc = TaskService(tmp_path / "stackpilot.db")
+    svc.init_db()
+    app.state.task_service = svc
+    app.dependency_overrides[require_csrf] = lambda: None
+
+    resp = auth_client.post("/tasks/missing/retry")
+
+    assert resp.status_code == 200
+    assert "HX-Trigger" not in resp.headers
+
+
+def test_retry_requires_csrf(auth_client, tmp_path):
+    from app.services.task_service import TaskService
+
+    svc = TaskService(tmp_path / "stackpilot.db")
+    svc.init_db()
+    _retryable_failed_task(svc)
+    app.state.task_service = svc
+
+    resp = auth_client.post("/tasks/t-old/retry")
+
+    assert resp.status_code == 403
+
+
+def test_task_list_shows_retry_button_only_for_retryable_failed(auth_client, tmp_path):
+    from app.services.task_service import TaskService, TaskRecord
+
+    svc = TaskService(tmp_path / "stackpilot.db")
+    svc.init_db()
+    _retryable_failed_task(svc, task_id="t-retry")
+    svc._insert_task(
+        TaskRecord(
+            id="t-stale",
+            title="Falha antiga",
+            status="failed",
+            created_at="2026-12-15T12:00:00+00:00",
+        )
+    )
+    app.state.task_service = svc
+
+    resp = auth_client.get("/tasks/list")
+
+    assert resp.status_code == 200
+    assert resp.text.count("Tentar novamente") == 1
+    assert 'hx-post="/tasks/t-retry/retry"' in resp.text

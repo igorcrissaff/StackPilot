@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from app.auth import require_auth
+from app.auth import require_auth, require_csrf
 from app.dependencies import get_docker_service, get_task_service, templates
 from app.services.docker_service import DockerService
-from app.services.task_service import TaskService
+from app.services.task_service import TaskService, task_started_headers
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -35,6 +35,28 @@ def tasks_list_partial(
         request,
         "partials/task_list.html",
         {"tasks": tasks},
+    )
+
+
+@router.post(
+    "/{task_id}/retry",
+    response_class=HTMLResponse,
+    dependencies=[Depends(require_csrf)],
+)
+async def retry_task(
+    request: Request,
+    task_id: str,
+    user: str = Depends(require_auth),
+    task_svc: TaskService = Depends(get_task_service),
+):
+    record = task_svc.retry(task_id)
+    tasks = task_svc.list_tasks()
+    headers = task_started_headers(record) if record is not None else None
+    return templates.TemplateResponse(
+        request,
+        "partials/task_list.html",
+        {"tasks": tasks},
+        headers=headers,
     )
 
 
