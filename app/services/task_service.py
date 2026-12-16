@@ -18,6 +18,7 @@ class TaskRecord:
     status: str
     created_at: str
     finished_at: str | None = None
+    retryable: bool = False
 
 
 def task_started_headers(record: TaskRecord) -> dict[str, str]:
@@ -38,6 +39,7 @@ class TaskService:
     def __init__(self, db_path: Path) -> None:
         self.db_path = db_path
         self._background_tasks: set[asyncio.Task[Any]] = set()
+        self._retryable: dict[str, tuple[str, Callable[[], Any]]] = {}
 
     def _connect(self) -> sqlite3.Connection:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -97,6 +99,7 @@ class TaskService:
             finished_at=None,
         )
         self._insert_task(record)
+        self._retryable[record.id] = (title, fn)
 
         async def _runner() -> None:
             try:
@@ -106,6 +109,7 @@ class TaskService:
                     result = await asyncio.to_thread(fn)
                     if inspect.isawaitable(result):
                         await result
+                self._retryable.pop(record.id, None)
                 self._update_status(record.id, "completed")
             except Exception:
                 logger.exception("Background task %s (%s) failed", record.id, title)
@@ -115,6 +119,13 @@ class TaskService:
         self._background_tasks.add(task)
         task.add_done_callback(self._background_tasks.discard)
         return record
+
+    def retry(self, task_id: str) -> TaskRecord | None:
+        entry = self._retryable.pop(task_id, None)
+        if entry is None:
+            return None
+        title, fn = entry
+        return self.enqueue(title, fn)
 
     def list_tasks(self, limit: int = 50) -> list[TaskRecord]:
         self.init_db()
@@ -130,6 +141,7 @@ class TaskService:
                 status=row["status"],
                 created_at=row["created_at"],
                 finished_at=row["finished_at"],
+                retryable=row["id"] in self._retryable,
             )
             for row in rows
         ]

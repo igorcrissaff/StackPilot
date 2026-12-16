@@ -87,3 +87,52 @@ def test_task_started_headers_builds_hx_trigger():
             "status": "running",
         }
     }
+
+
+def test_retry_failed_task_enqueues_new_task(tmp_path):
+    async def _run():
+        svc = TaskService(tmp_path / "stackpilot.db")
+        svc.init_db()
+
+        def failing_work():
+            raise RuntimeError("boom")
+
+        original = svc.enqueue("Remover imagem quebrada", failing_work)
+        await asyncio.sleep(0.05)
+
+        tasks = svc.list_tasks()
+        assert tasks[0].status == "failed"
+        assert tasks[0].retryable is True
+
+        new_record = svc.retry(original.id)
+        assert new_record is not None
+        assert new_record.id != original.id
+        assert new_record.title == "Remover imagem quebrada"
+        assert new_record.status == "running"
+
+        await asyncio.sleep(0.05)
+        assert len(svc.list_tasks()) == 2
+
+    asyncio.run(_run())
+
+
+def test_completed_task_is_not_retryable(tmp_path):
+    async def _run():
+        svc = TaskService(tmp_path / "stackpilot.db")
+        svc.init_db()
+
+        record = svc.enqueue("Pull da imagem nginx:latest", lambda: "ok")
+        await asyncio.sleep(0.05)
+
+        tasks = svc.list_tasks()
+        assert tasks[0].status == "completed"
+        assert tasks[0].retryable is False
+        assert svc.retry(record.id) is None
+
+    asyncio.run(_run())
+
+
+def test_retry_unknown_task_returns_none(tmp_path):
+    svc = TaskService(tmp_path / "stackpilot.db")
+    svc.init_db()
+    assert svc.retry("missing") is None
