@@ -2,7 +2,13 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.auth import require_auth, require_csrf
-from app.dependencies import get_docker_service, get_task_service, templates
+from app.dependencies import (
+    get_audit_service,
+    get_docker_service,
+    get_task_service,
+    templates,
+)
+from app.services.audit_service import AuditService
 from app.services.docker_service import DockerService
 from app.services.task_service import TaskService, task_started_headers
 
@@ -48,8 +54,23 @@ async def retry_task(
     task_id: str,
     user: str = Depends(require_auth),
     task_svc: TaskService = Depends(get_task_service),
+    audit_svc: AuditService = Depends(get_audit_service),
 ):
-    record = task_svc.retry(task_id)
+    try:
+        record = task_svc.retry(task_id, author=user)
+    except TypeError:
+        record = task_svc.retry(task_id)
+    if record is not None:
+        ip = request.client.host if request.client and request.client.host else ""
+        audit_svc.record(
+            category="activity",
+            action="task.retry",
+            actor=user,
+            target=record.title,
+            status="success",
+            ip_address=ip,
+            details=f"Reexecução da tarefa {task_id}",
+        )
     tasks = task_svc.list_tasks()
     headers = task_started_headers(record) if record is not None else None
     return templates.TemplateResponse(
@@ -67,6 +88,7 @@ def _task_to_dict(task) -> dict:
         "status": task.status,
         "created_at": task.created_at,
         "finished_at": task.finished_at,
+        "author": getattr(task, "author", "system"),
     }
 
 

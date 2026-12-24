@@ -14,6 +14,12 @@ class UsedImage(BaseModel):
     stack_name: str | None = None
 
 
+_ALLOWED_CACHE_TABLES = {
+    ("search_cache", "query"),
+    ("tag_cache", "repo"),
+}
+
+
 class HubCache:
     def __init__(self, db_path: Path | str):
         self.db_path = Path(db_path)
@@ -70,6 +76,8 @@ class HubCache:
     def _get_cached(
         self, table: str, key_column: str, key: str, ttl_seconds: int
     ) -> tuple[str | None, int | None, bool]:
+        if (table, key_column) not in _ALLOWED_CACHE_TABLES:
+            raise ValueError(f"Unsupported cache table/column: {table}.{key_column}")
         conn = self._connect()
         try:
             row = conn.execute(
@@ -87,6 +95,8 @@ class HubCache:
         return str(row["payload"]), fetched_at, is_stale
 
     def _set_cached(self, table: str, key_column: str, key: str, payload: str) -> None:
+        if (table, key_column) not in _ALLOWED_CACHE_TABLES:
+            raise ValueError(f"Unsupported cache table/column: {table}.{key_column}")
         conn = self._connect()
         try:
             conn.execute(

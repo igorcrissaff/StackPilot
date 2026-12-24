@@ -1,9 +1,15 @@
 {% if tasks %}
 <div class="bg-white border border-border rounded-xl overflow-hidden">
     {% for task in tasks %}
-    <div class="px-4 py-3.5 flex items-center justify-between gap-4 border-b border-border last:border-0">
-        <span class="text-sm font-medium text-ink">{{ task.title }}</span>
-        <div class="flex items-center gap-2">
+    <div class="px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 border-b border-border last:border-0">
+        <div class="min-w-0">
+            <span class="block text-sm font-medium text-ink truncate">{{ task.title }}</span>
+            <span class="block text-[11px] text-muted mt-0.5">
+                Por <strong class="text-ink-2">{{ task.author|default('system') }}</strong>
+                · <span class="font-mono">{{ task.created_at[:19].replace('T', ' ') }} UTC</span>
+            </span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
             {% if task.status == "running" %}
             <span class="seal seal-info">Em andamento</span>
             {% elif task.status == "completed" %}

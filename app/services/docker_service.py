@@ -30,6 +30,35 @@ class ImagePullError(Exception):
     pass
 
 
+class PortMapping(BaseModel):
+    host_ip: str = ""
+    host_port: str = ""
+    container_port: str
+    protocol: str = "tcp"
+    display: str
+
+
+class MountInfo(BaseModel):
+    type: str = "bind"
+    source: str = ""
+    destination: str = ""
+    mode: str = ""
+    rw: bool = True
+
+
+class NetworkAttachment(BaseModel):
+    name: str
+    ip_address: str = ""
+    gateway: str = ""
+    mac_address: str = ""
+
+
+class EnvVarInfo(BaseModel):
+    key: str
+    value: str
+    sensitive: bool = False
+
+
 class ContainerInfo(BaseModel):
     id: str
     short_id: str
@@ -39,6 +68,54 @@ class ContainerInfo(BaseModel):
     stack: str | None = None
     service: str | None = None
     compose_file: str | None = None
+    ports: list[str] = []
+    ip_address: str = ""
+    networks: list[str] = []
+    health: str | None = None
+    created: str = ""
+    mounts_count: int = 0
+    restart_policy: str = ""
+
+
+class ContainerDetails(BaseModel):
+    id: str
+    short_id: str
+    name: str
+    image: str
+    status: str
+    state_running: bool = False
+    state_paused: bool = False
+    health: str | None = None
+    created: str = ""
+    started_at: str = ""
+    finished_at: str = ""
+    restart_count: int = 0
+    exit_code: int | None = None
+    restart_policy: str = ""
+    platform: str = ""
+    working_dir: str = ""
+    entrypoint: list[str] = []
+    cmd: list[str] = []
+    stack: str | None = None
+    service: str | None = None
+    ports: list[PortMapping] = []
+    networks: list[NetworkAttachment] = []
+    mounts: list[MountInfo] = []
+    env: list[EnvVarInfo] = []
+    labels: dict[str, str] = {}
+
+
+class ContainerStats(BaseModel):
+    container_id: str
+    cpu_percent: float = 0.0
+    memory_usage: int = 0
+    memory_limit: int = 0
+    memory_percent: float = 0.0
+    network_rx: int = 0
+    network_tx: int = 0
+    block_read: int = 0
+    block_write: int = 0
+    pids: int = 0
 
 
 class ImageInfo(BaseModel):
@@ -47,6 +124,201 @@ class ImageInfo(BaseModel):
     tags: list[str]
     size: int
     created: str
+
+
+_SENSITIVE_ENV_TOKENS = (
+    "PASSWORD",
+    "PASSWD",
+    "SECRET",
+    "TOKEN",
+    "API_KEY",
+    "PRIVATE_KEY",
+    "CREDENTIALS",
+    "ACCESS_KEY",
+    "DATABASE_URL",
+    "AUTH_KEY",
+)
+
+
+def _is_sensitive_env(key: str) -> bool:
+    upper = key.upper()
+    return any(tok in upper for tok in _SENSITIVE_ENV_TOKENS)
+
+
+def _as_dict(value) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _as_list(value) -> list:
+    return value if isinstance(value, list) else []
+
+
+def _extract_ports(attrs: dict) -> list[PortMapping]:
+    network_settings = _as_dict(attrs.get("NetworkSettings"))
+    raw_ports = _as_dict(network_settings.get("Ports"))
+    if not raw_ports:
+        host_config = _as_dict(attrs.get("HostConfig"))
+        raw_ports = _as_dict(host_config.get("PortBindings"))
+
+    mappings: list[PortMapping] = []
+    seen: set[str] = set()
+    for port_proto, bindings in raw_ports.items():
+        if not isinstance(port_proto, str):
+            continue
+        if "/" in port_proto:
+            c_port, proto = port_proto.split("/", 1)
+        else:
+            c_port, proto = port_proto, "tcp"
+        if not isinstance(bindings, list) or not bindings:
+            continue
+        for binding in bindings:
+            if not isinstance(binding, dict):
+                continue
+            h_port = str(binding.get("HostPort") or "").strip()
+            h_ip = str(binding.get("HostIp") or "").strip()
+            if not h_port:
+                continue
+            prefix = f"{h_ip}:" if h_ip and h_ip not in ("0.0.0.0", "::") else ""
+            display = f"{prefix}{h_port}→{c_port}/{proto}"
+            if display in seen:
+                continue
+            seen.add(display)
+            mappings.append(
+                PortMapping(
+                    host_ip=h_ip,
+                    host_port=h_port,
+                    container_port=c_port,
+                    protocol=proto,
+                    display=display,
+                )
+            )
+    mappings.sort(key=lambda p: p.display)
+    return mappings
+
+
+def _extract_networks(attrs: dict) -> list[NetworkAttachment]:
+    network_settings = _as_dict(attrs.get("NetworkSettings"))
+    raw_nets = _as_dict(network_settings.get("Networks"))
+    items: list[NetworkAttachment] = []
+    for name, cfg in raw_nets.items():
+        cfg_dict = _as_dict(cfg)
+        items.append(
+            NetworkAttachment(
+                name=str(name),
+                ip_address=str(cfg_dict.get("IPAddress") or ""),
+                gateway=str(cfg_dict.get("Gateway") or ""),
+                mac_address=str(cfg_dict.get("MacAddress") or ""),
+            )
+        )
+    items.sort(key=lambda n: n.name)
+    return items
+
+
+def _extract_mounts(attrs: dict) -> list[MountInfo]:
+    raw_mounts = _as_list(attrs.get("Mounts"))
+    items: list[MountInfo] = []
+    for m in raw_mounts:
+        if not isinstance(m, dict):
+            continue
+        items.append(
+            MountInfo(
+                type=str(m.get("Type") or "bind"),
+                source=str(m.get("Source") or m.get("Name") or ""),
+                destination=str(m.get("Destination") or ""),
+                mode=str(m.get("Mode") or ""),
+                rw=bool(m.get("RW", True)),
+            )
+        )
+    items.sort(key=lambda m: m.destination)
+    return items
+
+
+def _extract_health(attrs: dict) -> str | None:
+    state = _as_dict(attrs.get("State"))
+    health = _as_dict(state.get("Health"))
+    status = health.get("Status")
+    return str(status) if status else None
+
+
+def _calculate_cpu_percent(stats: dict) -> float:
+    cpu_stats = _as_dict(stats.get("cpu_stats"))
+    precpu_stats = _as_dict(stats.get("precpu_stats"))
+    cpu_usage = _as_dict(cpu_stats.get("cpu_usage"))
+    precpu_usage = _as_dict(precpu_stats.get("cpu_usage"))
+    try:
+        total = float(cpu_usage.get("total_usage", 0) or 0)
+        pretotal = float(precpu_usage.get("total_usage", 0) or 0)
+        sys_cpu = float(cpu_stats.get("system_cpu_usage", 0) or 0)
+        presys_cpu = float(precpu_stats.get("system_cpu_usage", 0) or 0)
+        cpu_delta = total - pretotal
+        sys_delta = sys_cpu - presys_cpu
+        online_cpus = cpu_stats.get("online_cpus")
+        if not online_cpus:
+            percpu = _as_list(cpu_usage.get("percpu_usage"))
+            online_cpus = len(percpu) if percpu else 1
+        if cpu_delta > 0 and sys_delta > 0:
+            return round((cpu_delta / sys_delta) * float(online_cpus) * 100.0, 2)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return 0.0
+    return 0.0
+
+
+def _extract_memory(stats: dict) -> tuple[int, int, float]:
+    mem = _as_dict(stats.get("memory_stats"))
+    mem_detail = _as_dict(mem.get("stats"))
+    try:
+        usage = int(mem.get("usage", 0) or 0)
+        cache = int(mem_detail.get("inactive_file", mem_detail.get("cache", 0)) or 0)
+        net_usage = max(0, usage - cache) if cache <= usage else usage
+        limit = int(mem.get("limit", 0) or 0)
+        pct = round((net_usage / limit) * 100.0, 2) if limit > 0 else 0.0
+        return net_usage, limit, pct
+    except (TypeError, ValueError, ZeroDivisionError):
+        return 0, 0, 0.0
+
+
+def _extract_network_io(stats: dict) -> tuple[int, int]:
+    networks = _as_dict(stats.get("networks"))
+    rx = 0
+    tx = 0
+    for net in networks.values():
+        nd = _as_dict(net)
+        try:
+            rx += int(nd.get("rx_bytes", 0) or 0)
+            tx += int(nd.get("tx_bytes", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+    return rx, tx
+
+
+def _extract_block_io(stats: dict) -> tuple[int, int]:
+    blkio = _as_dict(stats.get("blkio_stats"))
+    entries = _as_list(blkio.get("io_service_bytes_recursive"))
+    read_bytes = 0
+    write_bytes = 0
+    for entry in entries:
+        ed = _as_dict(entry)
+        op = str(ed.get("op") or "").lower()
+        try:
+            val = int(ed.get("value", 0) or 0)
+        except (TypeError, ValueError):
+            continue
+        if op == "read":
+            read_bytes += val
+        elif op == "write":
+            write_bytes += val
+    return read_bytes, write_bytes
+
+
+_ALLOWED_START_COMMANDS = {
+    ("systemctl", "start", "docker"),
+    ("sudo", "-n", "systemctl", "start", "docker"),
+    ("sudo", "systemctl", "start", "docker"),
+    ("service", "docker", "start"),
+    ("sudo", "-n", "service", "docker", "start"),
+    ("sudo", "service", "docker", "start"),
+    ("net", "start", "docker"),
+}
 
 
 class DockerService:
@@ -78,6 +350,13 @@ class DockerService:
             image_tag = c.image.tags[0] if c.image.tags else str(c.image.short_id)
             raw_labels = getattr(c, "labels", None)
             labels = raw_labels if isinstance(raw_labels, dict) else {}
+            attrs = _as_dict(getattr(c, "attrs", None))
+            ports = _extract_ports(attrs)
+            networks = _extract_networks(attrs)
+            mounts = _extract_mounts(attrs)
+            host_config = _as_dict(attrs.get("HostConfig"))
+            restart_policy = _as_dict(host_config.get("RestartPolicy")).get("Name") or ""
+            ip_address = next((n.ip_address for n in networks if n.ip_address), "")
             result.append(
                 ContainerInfo(
                     id=c.id,
@@ -88,6 +367,13 @@ class DockerService:
                     stack=labels.get("com.docker.compose.project"),
                     service=labels.get("com.docker.compose.service"),
                     compose_file=labels.get("com.docker.compose.project.config_files"),
+                    ports=[p.display for p in ports],
+                    ip_address=ip_address,
+                    networks=[n.name for n in networks],
+                    health=_extract_health(attrs),
+                    created=str(attrs.get("Created") or ""),
+                    mounts_count=len(mounts),
+                    restart_policy=str(restart_policy),
                 )
             )
         return result
@@ -152,6 +438,106 @@ class DockerService:
         except DockerException as exc:
             raise DockerUnavailableError(f"Docker daemon unavailable: {exc}") from exc
 
+    def get_container_details(self, container_id: str) -> ContainerDetails:
+        container = self.get_container(container_id)
+        attrs = _as_dict(getattr(container, "attrs", None))
+        config = _as_dict(attrs.get("Config"))
+        state = _as_dict(attrs.get("State"))
+        host_config = _as_dict(attrs.get("HostConfig"))
+        raw_labels = config.get("Labels")
+        if not isinstance(raw_labels, dict):
+            raw_labels = getattr(container, "labels", None)
+        labels = {str(k): str(v) for k, v in _as_dict(raw_labels).items()}
+
+        image_tag = ""
+        img_obj = getattr(container, "image", None)
+        if img_obj is not None and getattr(img_obj, "tags", None):
+            image_tag = img_obj.tags[0]
+        if not image_tag:
+            image_tag = str(config.get("Image") or "")
+
+        env_items: list[EnvVarInfo] = []
+        for raw_env in _as_list(config.get("Env")):
+            if isinstance(raw_env, str) and "=" in raw_env:
+                k, v = raw_env.split("=", 1)
+                env_items.append(EnvVarInfo(key=k, value=v, sensitive=_is_sensitive_env(k)))
+        env_items.sort(key=lambda e: e.key)
+
+        entrypoint_raw = config.get("Entrypoint")
+        entrypoint = (
+            [str(x) for x in entrypoint_raw]
+            if isinstance(entrypoint_raw, list)
+            else ([str(entrypoint_raw)] if isinstance(entrypoint_raw, str) and entrypoint_raw else [])
+        )
+        cmd_raw = config.get("Cmd")
+        cmd = (
+            [str(x) for x in cmd_raw]
+            if isinstance(cmd_raw, list)
+            else ([str(cmd_raw)] if isinstance(cmd_raw, str) and cmd_raw else [])
+        )
+        exit_code_raw = state.get("ExitCode")
+        exit_code = int(exit_code_raw) if isinstance(exit_code_raw, int) else None
+        restart_count_raw = attrs.get("RestartCount", 0)
+        restart_count = int(restart_count_raw) if isinstance(restart_count_raw, int) else 0
+
+        return ContainerDetails(
+            id=container.id,
+            short_id=container.short_id,
+            name=container.name.lstrip("/"),
+            image=image_tag,
+            status=container.status,
+            state_running=bool(state.get("Running", container.status == "running")),
+            state_paused=bool(state.get("Paused", container.status == "paused")),
+            health=_extract_health(attrs),
+            created=str(attrs.get("Created") or ""),
+            started_at=str(state.get("StartedAt") or ""),
+            finished_at=str(state.get("FinishedAt") or ""),
+            restart_count=restart_count,
+            exit_code=exit_code,
+            restart_policy=str(_as_dict(host_config.get("RestartPolicy")).get("Name") or ""),
+            platform=str(attrs.get("Platform") or ""),
+            working_dir=str(config.get("WorkingDir") or ""),
+            entrypoint=entrypoint,
+            cmd=cmd,
+            stack=labels.get("com.docker.compose.project"),
+            service=labels.get("com.docker.compose.service"),
+            ports=_extract_ports(attrs),
+            networks=_extract_networks(attrs),
+            mounts=_extract_mounts(attrs),
+            env=env_items,
+            labels=dict(sorted(labels.items())),
+        )
+
+    def get_container_stats(self, container_id: str) -> ContainerStats:
+        container = self.get_container(container_id)
+        try:
+            raw_stats = container.stats(stream=False)
+        except DockerException as exc:
+            raise DockerUnavailableError(f"Docker daemon unavailable: {exc}") from exc
+
+        stats = _as_dict(raw_stats)
+        mem_usage, mem_limit, mem_pct = _extract_memory(stats)
+        net_rx, net_tx = _extract_network_io(stats)
+        blk_read, blk_write = _extract_block_io(stats)
+        pids_stats = _as_dict(stats.get("pids_stats"))
+        try:
+            pids = int(pids_stats.get("current", 0) or 0)
+        except (TypeError, ValueError):
+            pids = 0
+
+        return ContainerStats(
+            container_id=container.id,
+            cpu_percent=_calculate_cpu_percent(stats),
+            memory_usage=mem_usage,
+            memory_limit=mem_limit,
+            memory_percent=mem_pct,
+            network_rx=net_rx,
+            network_tx=net_tx,
+            block_read=blk_read,
+            block_write=blk_write,
+            pids=pids,
+        )
+
     def container_action(self, container_id: str, action: str) -> None:
         container = self.get_container(container_id)
 
@@ -161,15 +547,22 @@ class DockerService:
             container.stop()
         elif action == "restart":
             container.restart()
+        elif action == "pause":
+            container.pause()
+        elif action == "unpause":
+            container.unpause()
         elif action == "remove":
             container.remove(force=True)
         else:
             raise ValueError(f"Unsupported action: {action}")
 
-    def get_logs(self, container_id: str, tail: int = 100) -> str:
+    def get_logs(self, container_id: str, tail: int = 100, timestamps: bool = False) -> str:
         container = self.get_container(container_id)
         try:
-            raw = container.logs(tail=tail)
+            if timestamps:
+                raw = container.logs(tail=tail, timestamps=True)
+            else:
+                raw = container.logs(tail=tail)
             return raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else str(raw)
         except DockerException as exc:
             raise DockerUnavailableError(f"Docker daemon unavailable: {exc}") from exc
@@ -183,7 +576,11 @@ class DockerService:
             self._client = None
             return False
 
-    def start_daemon(self, custom_cmd: str | None = None) -> tuple[bool, str]:
+    def start_daemon(
+        self,
+        custom_cmd: str | None = None,
+        allow_arbitrary_cmd: bool = False,
+    ) -> tuple[bool, str]:
         """
         Tenta iniciar o serviço do daemon Docker no host.
         Retorna (sucesso: bool, mensagem: str).
@@ -196,7 +593,11 @@ class DockerService:
         launched = False
 
         if custom_cmd and custom_cmd.strip():
-            commands_to_try.append(shlex.split(custom_cmd.strip()))
+            parsed_cmd = shlex.split(custom_cmd.strip())
+            if allow_arbitrary_cmd or tuple(parsed_cmd) in _ALLOWED_START_COMMANDS:
+                commands_to_try.append(parsed_cmd)
+            else:
+                errors.append("DOCKER_START_COMMAND rejeitado pela política de segurança (não está na allowlist)")
 
         system = platform.system().lower()
         if "linux" in system:

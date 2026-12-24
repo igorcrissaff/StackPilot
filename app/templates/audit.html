@@ -1,0 +1,43 @@
+{% extends "panel_base.html" %}
+{% set active_page = 'audit' %}
+{% set page_title = 'Auditoria & Logs' %}
+{% set page_sub = 'Histórico de acessos, atividades operacionais e eventos de segurança' %}
+{% block panel_content %}
+<main class="max-w-6xl w-full mx-auto space-y-5 view-enter">
+    <section class="rounded-xl border border-border bg-white p-5 sm:p-6 shadow-card">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-border">
+            <div>
+                <h2 class="text-[15.5px] font-bold text-ink">Registro de auditoria</h2>
+                <p class="text-[12px] text-muted">Rastreamento persistente de logins, alterações em containers/stacks e gestão de usuários.</p>
+            </div>
+            <button type="button"
+                    hx-get="/audit/list"
+                    hx-include="#audit-filter-form"
+                    hx-target="#audit-list"
+                    hx-swap="innerHTML"
+                    class="btn btn-outline btn-sm">Atualizar</button>
+        </div>
+
+        <form id="audit-filter-form"
+              hx-get="/audit/list"
+              hx-target="#audit-list"
+              hx-swap="innerHTML"
+              class="flex flex-wrap items-center gap-2 mb-4">
+            <select name="category" class="field !w-auto min-w-[160px]" aria-label="Filtrar categoria">
+                <option value="" {% if not selected_category %}selected{% endif %}>Todas as categorias</option>
+                <option value="access" {% if selected_category == 'access' %}selected{% endif %}>Acesso (login/logout)</option>
+                <option value="activity" {% if selected_category == 'activity' %}selected{% endif %}>Atividade (Docker/Stacks)</option>
+                <option value="security" {% if selected_category == 'security' %}selected{% endif %}>Segurança (Usuários)</option>
+            </select>
+            <input type="text" name="q" value="{{ query|default('') }}"
+                   placeholder="Buscar por usuário, ação, alvo ou detalhe..."
+                   class="field flex-1 min-w-[220px] max-w-md">
+            <button type="submit" class="btn btn-primary btn-sm !h-9 !px-4">Filtrar</button>
+        </form>
+
+        <div id="audit-list">
+            {% include "partials/audit_list.html" %}
+        </div>
+    </section>
+</main>
+{% endblock %}

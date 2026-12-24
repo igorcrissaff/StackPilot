@@ -1,3 +1,4 @@
+import re
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
@@ -6,9 +7,18 @@ from app.dependencies import get_metrics_settings
 from app.main import app
 
 
+def _extract_csrf(html: str) -> str:
+    m = re.search(r'<meta name="csrf-token" content="([^"]+)"', html)
+    assert m
+    return m.group(1)
+
+
 def _client():
     c = TestClient(app)
-    c.post("/login", data={"username": "admin", "password": "admin"})
+    login_token = _extract_csrf(c.get("/login").text)
+    c.post("/login", data={"username": "admin", "password": "admin", "csrf_token": login_token})
+    settings_page = c.get("/settings")
+    c.headers["X-CSRF-Token"] = _extract_csrf(settings_page.text)
     return c
 
 

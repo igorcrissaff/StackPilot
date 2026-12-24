@@ -92,7 +92,7 @@
                                         <button type="submit" class="btn btn-outline btn-sm">Atualizar</button>
                                     </form>
                                     <button type="button" hx-get="/docker/compose?image={{ tag|urlencode }}" hx-target="#image-detail" hx-swap="innerHTML" class="btn btn-ghost btn-sm">Criar</button>
-                                    <button type="button" @click="ask('{{ tag }}')" class="btn btn-ghost btn-sm" style="color:var(--destructive)">Remover</button>
+                                    <button type="button" data-image-ref="{{ tag }}" @click="ask($el.dataset.imageRef)" class="btn btn-ghost btn-sm" style="color:var(--destructive)">Remover</button>
                                 </div>
                             </td>
                         </tr>
@@ -109,7 +109,7 @@
                         <td>
                             <div class="flex items-center justify-end gap-1.5">
                                 <button type="button" hx-get="/docker/compose?image={{ img.id|urlencode }}" hx-target="#image-detail" hx-swap="innerHTML" class="btn btn-ghost btn-sm">Criar</button>
-                                <button type="button" @click="ask('{{ img.id }}')" class="btn btn-ghost btn-sm" style="color:var(--destructive)">Remover</button>
+                                <button type="button" data-image-ref="{{ img.id }}" @click="ask($el.dataset.imageRef)" class="btn btn-ghost btn-sm" style="color:var(--destructive)">Remover</button>
                             </div>
                         </td>
                     </tr>

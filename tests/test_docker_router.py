@@ -1,8 +1,11 @@
+import html
+import re
 from unittest.mock import MagicMock
 
+import yaml
 from fastapi.testclient import TestClient
 
-from app.dependencies import get_docker_service, get_hub_cache
+from app.dependencies import get_compose_service, get_docker_service, get_hub_cache
 from app.main import app
 from app.services.docker_service import (
     ContainerInfo,
@@ -14,9 +17,18 @@ from app.services.docker_service import (
 from app.services.hub_cache import UsedImage
 
 
+def _extract_csrf(html: str) -> str:
+    m = re.search(r'<meta name="csrf-token" content="([^"]+)"', html)
+    assert m
+    return m.group(1)
+
+
 def _client():
     c = TestClient(app)
-    c.post("/login", data={"username": "admin", "password": "admin"})
+    login_token = _extract_csrf(c.get("/login").text)
+    c.post("/login", data={"username": "admin", "password": "admin", "csrf_token": login_token})
+    settings_page = c.get("/settings")
+    c.headers["X-CSRF-Token"] = _extract_csrf(settings_page.text)
     return c
 
 
@@ -339,5 +351,36 @@ def test_remove_image_emits_task_started_header():
         payload = json.loads(r.headers["HX-Trigger"])
         assert payload["task-started"]["id"] == "t-start"
         assert "nginx:alpine" in payload["task-started"]["title"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+STARTER_YAML = (
+    "services:\n"
+    "  jellyfin:\n"
+    "    image: jellyfin/jellyfin:latest\n"
+    "    restart: unless-stopped\n"
+    "    networks: [stackpilot_net]\n"
+    "networks:\n"
+    "  stackpilot_net:\n"
+    "    external: true\n"
+)
+
+
+def test_compose_editor_renders_yaml_editor_only():
+    mock_compose = MagicMock()
+    mock_compose.generate_starter_compose.return_value = STARTER_YAML
+    mock_compose.derive_service_name.return_value = "jellyfin"
+    app.dependency_overrides[get_compose_service] = lambda: mock_compose
+    try:
+        r = _client().get("/docker/compose?image=jellyfin/jellyfin:latest")
+        assert r.status_code == 200
+        assert "YAML" in r.text and ".env" in r.text
+        assert "Simples" not in r.text
+        assert 'name="service_name"' not in r.text
+        assert 'name="stack_name"' in r.text
+        assert 'value="jellyfin"' in r.text
+        assert 'name="compose_content"' in r.text
+        assert "image: jellyfin/jellyfin:latest" in r.text
     finally:
         app.dependency_overrides.clear()

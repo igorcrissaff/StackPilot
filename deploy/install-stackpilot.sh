@@ -28,6 +28,8 @@ fi
 
 if [ ! -f .env ]; then
   sed "s#/opt/stackpilot#${APP_DIR}#g" .env.wsl.example > .env
+  random_secret="$(.venv/bin/python -c 'import secrets; print(secrets.token_hex(32))')"
+  sed -i "s#^SECRET_KEY=change-me-in-production\$#SECRET_KEY=${random_secret}#" .env
   chmod 600 .env
 fi
 

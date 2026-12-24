@@ -29,6 +29,7 @@
             {% endif %}
 
             <form method="post" action="/login" class="space-y-4">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token(request) }}">
                 <div>
                     <label for="username" class="field-label">Usuário</label>
                     <input id="username" type="text" name="username" required autofocus placeholder="admin" class="field">

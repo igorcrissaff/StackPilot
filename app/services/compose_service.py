@@ -13,6 +13,55 @@ from app.services.docker_service import DockerService
 
 
 STACK_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+_DANGEROUS_CAPS = {"ALL", "SYS_ADMIN", "SYS_MODULE", "SYS_PTRACE", "DAC_OVERRIDE"}
+_SENSITIVE_HOST_PATHS = (
+    "/",
+    "/etc",
+    "/root",
+    "/proc",
+    "/sys",
+    "/dev",
+    "/boot",
+    "/var/run/docker.sock",
+    "/run/docker.sock",
+)
+
+
+def _is_within_dir(path: Path, base: Path) -> bool:
+    try:
+        resolved_path = path.resolve(strict=False)
+        resolved_base = base.resolve(strict=False)
+    except (OSError, ValueError):
+        return False
+    return resolved_path == resolved_base or resolved_base in resolved_path.parents
+
+
+def _sanitize_stack_name(raw_name: str) -> str:
+    cleaned = re.sub(r"[^a-z0-9_-]", "-", raw_name.strip().lower()).strip("-_")
+    if not cleaned or not cleaned[0].isalnum():
+        return "stack"
+    return cleaned
+
+
+def _extract_bind_source(vol: Any) -> str | None:
+    if isinstance(vol, str):
+        parts = vol.split(":")
+        if len(parts) >= 2:
+            return parts[0].strip()
+        return None
+    if isinstance(vol, dict) and vol.get("type") == "bind":
+        src = vol.get("source")
+        return str(src).strip() if src else None
+    return None
+
+
+def _is_sensitive_bind_source(source: str) -> bool:
+    if not source.startswith("/"):
+        return False
+    norm = os.path.normpath(source).replace("\\", "/")
+    if norm in _SENSITIVE_HOST_PATHS:
+        return True
+    return norm.startswith("/etc/") or norm.startswith("/root/") or norm.startswith("/proc/") or norm.startswith("/sys/")
 
 
 class ComposeInfo(BaseModel):
@@ -28,6 +77,29 @@ class ComposeInfo(BaseModel):
     exists_on_disk: bool = False
 
 
+_DEFAULT_IMAGE_PORTS = {
+    "nginx": ["8080:80"],
+    "httpd": ["8080:80"],
+    "caddy": ["8080:80"],
+    "jellyfin": ["8096:8096"],
+    "postgres": ["5432:5432"],
+    "mysql": ["3306:3306"],
+    "mariadb": ["3306:3306"],
+    "redis": ["6379:6379"],
+    "mongo": ["27017:27017"],
+    "n8n": ["5678:5678"],
+    "grafana": ["3000:3000"],
+    "portainer": ["9000:9000"],
+}
+
+
+def _default_ports_for_service(service_name: str) -> list[str]:
+    base = service_name.lower().split("-ce")[0].split("-ee")[0]
+    if base in _DEFAULT_IMAGE_PORTS:
+        return list(_DEFAULT_IMAGE_PORTS[base])
+    return []
+
+
 class ComposeService:
     def __init__(
         self,
@@ -35,11 +107,13 @@ class ComposeService:
         stacks_dir: Path | str | None = None,
         compose_up_timeout: int = 120,
         default_network: str = "stackpilot_net",
+        allow_privileged_compose: bool = False,
     ):
         self.docker_service = docker_service
         self.stacks_dir = Path(stacks_dir) if stacks_dir else Path("/opt/stacks")
         self.compose_up_timeout = compose_up_timeout
         self.default_network = default_network
+        self.allow_privileged_compose = allow_privileged_compose
 
     def _resolve_stacks_dir(self) -> Path:
         if self.stacks_dir.exists():
@@ -49,6 +123,13 @@ class ComposeService:
         if local_stacks.exists():
             return local_stacks
         return self.stacks_dir
+
+    def _allowed_compose_roots(self) -> list[Path]:
+        roots = [self._resolve_stacks_dir(), Path.cwd() / "stacks"]
+        return [r.resolve(strict=False) for r in roots]
+
+    def _is_allowed_path(self, path: Path) -> bool:
+        return any(_is_within_dir(path, root) for root in self._allowed_compose_roots())
 
     def validate_compose_yaml(self, content: str) -> tuple[bool, str | None, dict[str, Any] | None]:
         if not content or not content.strip():
@@ -71,6 +152,27 @@ class ComposeService:
 
         if len(data["services"]) == 0:
             return False, "A seção 'services' deve conter ao menos um serviço definido.", None
+
+        if not self.allow_privileged_compose:
+            for svc_name, svc_cfg in data["services"].items():
+                if not isinstance(svc_cfg, dict):
+                    continue
+                if svc_cfg.get("privileged") is True:
+                    return False, f"Diretiva não permitida no serviço '{svc_name}': 'privileged: true' está bloqueado pela política de segurança.", None
+                for ns_key in ("pid", "ipc", "userns_mode"):
+                    if str(svc_cfg.get(ns_key, "")).strip().lower() == "host":
+                        return False, f"Diretiva não permitida no serviço '{svc_name}': '{ns_key}: host' está bloqueado pela política de segurança.", None
+                caps = svc_cfg.get("cap_add") or []
+                if isinstance(caps, list):
+                    for cap in caps:
+                        if str(cap).strip().upper() in _DANGEROUS_CAPS:
+                            return False, f"Capability não permitida no serviço '{svc_name}': '{cap}' está bloqueada pela política de segurança.", None
+                volumes = svc_cfg.get("volumes") or []
+                if isinstance(volumes, list):
+                    for vol in volumes:
+                        src = _extract_bind_source(vol)
+                        if src and _is_sensitive_bind_source(src):
+                            return False, f"Montagem de volume bloqueada no serviço '{svc_name}': acesso direto a '{src}' não é permitido.", None
 
         return True, None, data
 
@@ -96,13 +198,19 @@ class ComposeService:
 
     def generate_starter_compose(self, image_ref: str) -> str:
         service = self.derive_service_name(image_ref)
+        svc_def: dict[str, Any] = {
+            "image": image_ref,
+            "container_name": service,
+            "restart": "unless-stopped",
+        }
+        default_ports = _default_ports_for_service(service)
+        if default_ports:
+            svc_def["ports"] = default_ports
+        svc_def["environment"] = ["TZ=America/Sao_Paulo"]
+        svc_def["networks"] = [self.default_network]
         data = {
             "services": {
-                service: {
-                    "image": image_ref,
-                    "restart": "unless-stopped",
-                    "networks": [self.default_network],
-                }
+                service: svc_def,
             },
             "networks": {self.default_network: {"external": True}},
         }
@@ -227,7 +335,11 @@ class ComposeService:
             )
 
         # File does not exist on disk: generate compose specification
-        target_dir = self._resolve_stacks_dir() / stack_name
+        safe_stack_dir_name = _sanitize_stack_name(stack_name)
+        base_dir = self._resolve_stacks_dir().resolve(strict=False)
+        target_dir = (base_dir / safe_stack_dir_name).resolve(strict=False)
+        if not _is_within_dir(target_dir, base_dir):
+            raise ValueError("Caminho de stack inválido.")
         target_file = target_dir / "compose.yaml"
         generated_content = self._generate_compose_yaml(container, service_name, container_name)
 
@@ -251,6 +363,7 @@ class ComposeService:
         stack_name: str,
     ) -> Path | None:
         candidates: list[Path] = []
+        safe_stack = _sanitize_stack_name(stack_name)
 
         # 1. Label com.docker.compose.project.config_files
         config_files_label = labels.get("com.docker.compose.project.config_files")
@@ -259,8 +372,7 @@ class ComposeService:
                 p_clean = p_str.strip()
                 if p_clean:
                     candidates.append(Path(p_clean))
-                    candidates.append(Path.cwd() / p_clean)
-                    candidates.append(Path.cwd() / Path(p_clean).name)
+                    candidates.append(self._resolve_stacks_dir() / safe_stack / Path(p_clean).name)
 
         # 2. Label com.docker.compose.project.working_dir
         working_dir_label = labels.get("com.docker.compose.project.working_dir")
@@ -268,21 +380,19 @@ class ComposeService:
             wdir = Path(working_dir_label)
             for fname in ("compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"):
                 candidates.append(wdir / fname)
-                candidates.append(self._resolve_stacks_dir() / wdir.name / fname)
+                if STACK_NAME_RE.match(wdir.name.lower()):
+                    candidates.append(self._resolve_stacks_dir() / wdir.name / fname)
 
         # 3. Peer stacks dir structure
         stacks_base = self._resolve_stacks_dir()
         for fname in ("compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"):
-            candidates.append(stacks_base / stack_name / fname)
-            candidates.append(Path.cwd() / "stacks" / stack_name / fname)
-
-        # 4. Check current working directory only if stack matches current directory
-        if stack_name.lower() in (Path.cwd().name.lower(), "stackpilot"):
-            for fname in ("compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"):
-                candidates.append(Path.cwd() / fname)
+            candidates.append(stacks_base / safe_stack / fname)
+            candidates.append(Path.cwd() / "stacks" / safe_stack / fname)
 
         for candidate in candidates:
             try:
+                if not self._is_allowed_path(candidate):
+                    continue
                 if candidate.is_file():
                     return candidate
             except (OSError, ValueError):
@@ -367,7 +477,7 @@ class ComposeService:
         if net_names:
             compose_dict["networks"] = {net: {"external": True} for net in net_names}
 
-        return yaml.dump(compose_dict, sort_keys=False, default_flow_style=False)
+        return yaml.safe_dump(compose_dict, sort_keys=False, default_flow_style=False)
 
     def save_compose_file(
         self,
@@ -382,9 +492,13 @@ class ComposeService:
 
         if custom_path is not None:
             target_path = Path(custom_path)
+            if not self._is_allowed_path(target_path):
+                raise ValueError("Caminho de destino fora do diretório permitido de stacks.")
         else:
             info = self.get_compose_info(container_id)
             target_path = info.file_path
+            if not self._is_allowed_path(target_path):
+                raise ValueError("Caminho de destino fora do diretório permitido de stacks.")
 
         target_path.parent.mkdir(parents=True, exist_ok=True)
         target_path.write_text(compose_content, encoding="utf-8")

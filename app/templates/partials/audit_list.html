@@ -1,0 +1,57 @@
+<div class="flex flex-wrap items-center gap-2 mb-3 text-xs">
+    <span class="seal seal-neutral">Total: {{ counts.total if counts is defined else entries|length }}</span>
+    <span class="seal seal-info">Acesso: {{ counts.access if counts is defined else 0 }}</span>
+    <span class="seal seal-success">Atividade: {{ counts.activity if counts is defined else 0 }}</span>
+    <span class="seal seal-warning">Segurança: {{ counts.security if counts is defined else 0 }}</span>
+</div>
+
+{% if entries %}
+<div class="overflow-x-auto rounded-xl border border-border">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Data / Hora (UTC)</th>
+                <th>Categoria</th>
+                <th>Ação</th>
+                <th>Autor</th>
+                <th>Alvo</th>
+                <th>Status</th>
+                <th>IP</th>
+                <th>Detalhes</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for e in entries %}
+            <tr>
+                <td class="font-mono text-[11px] text-muted whitespace-nowrap">{{ e.timestamp[:19].replace('T', ' ') }}</td>
+                <td class="whitespace-nowrap">
+                    {% if e.category == 'access' %}
+                    <span class="seal seal-info">acesso</span>
+                    {% elif e.category == 'security' %}
+                    <span class="seal seal-warning">segurança</span>
+                    {% else %}
+                    <span class="seal seal-neutral">atividade</span>
+                    {% endif %}
+                </td>
+                <td class="font-mono text-xs font-semibold text-ink whitespace-nowrap">{{ e.action }}</td>
+                <td class="text-xs font-semibold text-ink-2 whitespace-nowrap">{{ e.actor }}</td>
+                <td class="font-mono text-xs text-ink-2 max-w-[180px] truncate" title="{{ e.target }}">{{ e.target or '—' }}</td>
+                <td class="whitespace-nowrap">
+                    {% if e.status == 'success' %}
+                    <span class="seal seal-success">ok</span>
+                    {% elif e.status == 'denied' %}
+                    <span class="seal seal-warning">negado</span>
+                    {% else %}
+                    <span class="seal seal-destructive">falha</span>
+                    {% endif %}
+                </td>
+                <td class="font-mono text-[11px] text-muted whitespace-nowrap">{{ e.ip_address or '—' }}</td>
+                <td class="text-xs text-muted max-w-[260px] truncate" title="{{ e.details }}">{{ e.details or '—' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="py-10 text-center text-sm text-muted">Nenhum evento de auditoria encontrado para os filtros atuais.</div>
+{% endif %}

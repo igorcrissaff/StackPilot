@@ -1,11 +1,20 @@
+{% if message %}
+<div class="alert alert-success mb-3">
+    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+    </svg>
+    <span>{{ message }}</span>
+</div>
+{% endif %}
 {% if error %}
-<div class="alert alert-error">
+<div class="alert alert-error mb-3">
     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
     </svg>
     <span>{{ error }}</span>
 </div>
-{% elif containers|length == 0 %}
+{% endif %}
+{% if not error and containers|length == 0 %}
 <div class="py-12 text-center">
     <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-background flex items-center justify-center text-muted">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
@@ -15,78 +24,220 @@
     <p class="text-sm font-semibold text-ink">Nenhum container encontrado</p>
     <p class="text-xs text-muted mt-1">Verifique se o daemon do Docker está em execução.</p>
 </div>
-{% else %}
-<div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-    <div class="relative flex-1 min-w-[200px] max-w-xs">
-        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-            </svg>
-        </div>
-        <input type="text" placeholder="Filtrar containers..." data-filter-rows="#container-table-body tr"
-               class="field !pl-9">
-    </div>
-    <span class="text-xs text-muted">Total: <strong class="text-ink">{{ containers|length }}</strong></span>
-</div>
+{% elif containers|length > 0 %}
+{% set sum_total = summary.total if summary is defined else containers|length %}
+{% set sum_running = summary.running if summary is defined else (containers|selectattr('status', 'equalto', 'running')|list|length) %}
+{% set sum_stopped = summary.stopped if summary is defined else (containers|selectattr('status', 'in', ['exited', 'dead', 'created'])|list|length) %}
+{% set sum_paused = summary.paused if summary is defined else (containers|selectattr('status', 'equalto', 'paused')|list|length) %}
+{% set stack_list = summary.stacks if summary is defined else [] %}
 
-<div class="overflow-x-auto rounded-xl border border-border">
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Nome / Container</th>
-                <th>Estado</th>
-                <th>Imagem</th>
-                <th>Stack</th>
-                <th class="text-right">Ações</th>
-            </tr>
-        </thead>
-        <tbody id="container-table-body">
-            {% for c in containers %}
-            <tr>
-                <td>
-                    <div class="flex items-center gap-2.5">
-                        <span class="status-dot {% if c.status == 'running' %}bg-success{% else %}bg-silver{% endif %}"></span>
-                        <div>
-                            <span class="block font-semibold text-ink">{{ c.name }}</span>
-                            <span class="block text-[10px] font-mono text-muted">{{ c.short_id }}</span>
-                        </div>
-                    </div>
-                </td>
-                <td class="whitespace-nowrap">
-                    {% if c.status == 'running' %}
-                    <span class="seal seal-success">running</span>
-                    {% elif c.status == 'exited' %}
-                    <span class="seal seal-neutral">stopped</span>
-                    {% else %}
-                    <span class="seal seal-warning">{{ c.status }}</span>
-                    {% endif %}
-                </td>
-                <td class="font-mono text-[12px] text-ink-2 max-w-xs truncate" title="{{ c.image }}">{{ c.image }}</td>
-                <td class="whitespace-nowrap">
-                    {% if c.stack %}
-                    <span class="seal seal-info">{{ c.stack }}</span>
-                    {% else %}
-                    <span class="text-muted">—</span>
-                    {% endif %}
-                </td>
-                <td>
-                    <div class="flex items-center justify-end gap-1.5">
-                        {% if c.status == 'running' %}
-                        <button type="button" hx-post="/containers/{{ c.id }}/stop" hx-target="#container-list" hx-swap="innerHTML" title="Parar" class="btn btn-outline btn-sm">Parar</button>
-                        <button type="button" hx-post="/containers/{{ c.id }}/restart" hx-target="#container-list" hx-swap="innerHTML" title="Reiniciar" class="btn btn-outline btn-sm">Reiniciar</button>
-                        {% else %}
-                        <button type="button" hx-post="/containers/{{ c.id }}/start" hx-target="#container-list" hx-swap="innerHTML" title="Iniciar" class="btn btn-outline btn-sm">Iniciar</button>
-                        {% endif %}
-                        <button type="button" hx-get="/containers/{{ c.id }}/compose" hx-target="#container-compose" hx-swap="outerHTML" title="Editar Compose" class="btn btn-ghost btn-sm">Compose</button>
-                        <button type="button" hx-get="/containers/{{ c.id }}/logs" hx-target="#container-logs" hx-swap="outerHTML" title="Logs" class="btn btn-ghost btn-sm">Logs</button>
-                        <button type="button" hx-post="/containers/{{ c.id }}/remove" hx-target="#container-list" hx-swap="innerHTML"
-                                hx-confirm="Remover o container {{ c.name }}? Esta ação não pode ser desfeita."
-                                title="Remover" class="btn btn-ghost btn-sm" style="color:var(--destructive)">Remover</button>
-                    </div>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+<div x-data="containerTable()" class="space-y-3">
+    <!-- Chips de resumo / filtro rápido por estado -->
+    <div class="flex flex-wrap items-center gap-2">
+        <button type="button" @click="setStatus('all')"
+                :class="statusFilter === 'all' ? 'border-navy bg-navy text-white' : 'border-border bg-background/60 text-ink-2 hover:bg-background'"
+                class="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition">
+            <span>Todos</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold"
+                  :class="statusFilter === 'all' ? 'bg-white/20 text-white' : 'bg-white text-ink border border-border'">{{ sum_total }}</span>
+        </button>
+        <button type="button" @click="setStatus('running')"
+                :class="statusFilter === 'running' ? 'border-success bg-success text-white' : 'border-border bg-background/60 text-ink-2 hover:bg-background'"
+                class="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition">
+            <span class="w-1.5 h-1.5 rounded-full" :class="statusFilter === 'running' ? 'bg-white' : 'bg-success'"></span>
+            <span>Em execução</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold"
+                  :class="statusFilter === 'running' ? 'bg-white/20 text-white' : 'bg-white text-ink border border-border'">{{ sum_running }}</span>
+        </button>
+        <button type="button" @click="setStatus('stopped')"
+                :class="statusFilter === 'stopped' ? 'border-ink-2 bg-ink-2 text-white' : 'border-border bg-background/60 text-ink-2 hover:bg-background'"
+                class="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition">
+            <span class="w-1.5 h-1.5 rounded-full" :class="statusFilter === 'stopped' ? 'bg-white' : 'bg-silver'"></span>
+            <span>Parados</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold"
+                  :class="statusFilter === 'stopped' ? 'bg-white/20 text-white' : 'bg-white text-ink border border-border'">{{ sum_stopped }}</span>
+        </button>
+        {% if sum_paused > 0 %}
+        <button type="button" @click="setStatus('paused')"
+                :class="statusFilter === 'paused' ? 'border-warning bg-warning text-white' : 'border-border bg-background/60 text-ink-2 hover:bg-background'"
+                class="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition">
+            <span class="w-1.5 h-1.5 rounded-full" :class="statusFilter === 'paused' ? 'bg-white' : 'bg-warning'"></span>
+            <span>Pausados</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold"
+                  :class="statusFilter === 'paused' ? 'bg-white/20 text-white' : 'bg-white text-ink border border-border'">{{ sum_paused }}</span>
+        </button>
+        {% endif %}
+    </div>
+
+    <!-- Barra de busca e filtro por stack -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+            <div class="relative flex-1 min-w-[200px] max-w-xs">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </div>
+                <input type="text" placeholder="Filtrar por nome, imagem, porta..."
+                       x-model="search"
+                       @input="applyFilters()"
+                       class="field !pl-9">
+            </div>
+            {% if stack_list|length > 0 %}
+            <select x-model="stackFilter" @change="applyFilters()" class="field !w-auto min-w-[150px]" aria-label="Filtrar por stack">
+                <option value="all">Todas as stacks</option>
+                {% for stack in stack_list %}
+                <option value="{{ stack|lower }}">{{ stack }}</option>
+                {% endfor %}
+                <option value="__none__">Sem stack</option>
+            </select>
+            {% endif %}
+        </div>
+        <span class="text-xs text-muted">Exibindo <strong class="text-ink" x-text="visibleCount">{{ containers|length }}</strong> de <strong class="text-ink">{{ containers|length }}</strong></span>
+    </div>
+
+    <!-- Formulário de ações em lote -->
+    <form id="container-bulk-form"
+          hx-post="/containers/bulk"
+          hx-target="#container-list"
+          hx-swap="innerHTML">
+        <div x-show="selected.length > 0" x-cloak
+             class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue/25 bg-[rgba(30,90,174,.06)] px-3.5 py-2.5">
+            <span class="text-xs font-semibold text-blue">
+                <span x-text="selected.length"></span> container(s) selecionado(s)
+            </span>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button type="submit" name="action" value="start" class="btn btn-outline btn-sm">Iniciar</button>
+                <button type="submit" name="action" value="stop" class="btn btn-outline btn-sm">Parar</button>
+                <button type="submit" name="action" value="restart" class="btn btn-outline btn-sm">Reiniciar</button>
+                <button type="submit" name="action" value="remove"
+                        hx-confirm="Remover todos os containers selecionados? Esta ação não pode ser desfeita."
+                        class="btn btn-outline btn-sm" style="color:var(--destructive);border-color:rgba(229,72,77,.35)">Remover</button>
+                <button type="button" @click="clearSelection()" class="btn btn-ghost btn-sm">Limpar</button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-border">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th class="w-9 !pr-1">
+                            <input type="checkbox"
+                                   class="rounded border-border text-navy focus:ring-sky"
+                                   aria-label="Selecionar todos os containers visíveis"
+                                   :checked="allVisibleSelected()"
+                                   @change="toggleAllVisible($event.target.checked)">
+                        </th>
+                        <th>Nome / Container</th>
+                        <th>Estado</th>
+                        <th>Imagem</th>
+                        <th>Portas</th>
+                        <th>Stack</th>
+                        <th class="text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="container-table-body">
+                    {% for c in containers %}
+                    {% set row_group = 'running' if c.status == 'running' else ('paused' if c.status == 'paused' else ('stopped' if c.status in ['exited', 'dead', 'created'] else 'other')) %}
+                    <tr data-container-row
+                        data-status-group="{{ row_group }}"
+                        data-stack="{{ (c.stack|lower) if c.stack else '__none__' }}"
+                        data-search="{{ (c.name ~ ' ' ~ c.short_id ~ ' ' ~ c.image ~ ' ' ~ (c.stack or '') ~ ' ' ~ (c.ports|join(' ') if c.ports is defined else ''))|lower }}">
+                        <td class="!pr-1">
+                            <input type="checkbox"
+                                   name="container_ids"
+                                   value="{{ c.id }}"
+                                   x-model="selected"
+                                   class="rounded border-border text-navy focus:ring-sky"
+                                   aria-label="Selecionar {{ c.name }}">
+                        </td>
+                        <td>
+                            <div class="flex items-center gap-2.5">
+                                <span class="status-dot {% if c.status == 'running' %}bg-success{% elif c.status == 'paused' %}bg-warning{% else %}bg-silver{% endif %}"></span>
+                                <div class="min-w-0">
+                                    <button type="button"
+                                            hx-get="/containers/{{ c.id }}/inspect"
+                                            hx-target="#container-inspect"
+                                            hx-swap="outerHTML"
+                                            class="block font-semibold text-ink hover:text-blue transition text-left truncate max-w-[200px]"
+                                            title="Inspecionar {{ c.name }}">
+                                        {{ c.name }}
+                                    </button>
+                                    <div class="flex items-center gap-1.5 text-[10px] font-mono text-muted">
+                                        <span>{{ c.short_id }}</span>
+                                        {% if c.ip_address %}
+                                        <span>· {{ c.ip_address }}</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="whitespace-nowrap">
+                            <div class="flex items-center gap-1.5">
+                                {% if c.status == 'running' %}
+                                <span class="seal seal-success">running</span>
+                                {% elif c.status == 'exited' %}
+                                <span class="seal seal-neutral">stopped</span>
+                                {% elif c.status == 'paused' %}
+                                <span class="seal seal-warning">paused</span>
+                                {% else %}
+                                <span class="seal seal-warning">{{ c.status }}</span>
+                                {% endif %}
+                                {% if c.health %}
+                                <span class="seal {% if c.health == 'healthy' %}seal-success{% elif c.health == 'unhealthy' %}seal-error{% else %}seal-warning{% endif %}" title="Healthcheck">{{ c.health }}</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td class="font-mono text-[12px] text-ink-2 max-w-[220px] truncate" title="{{ c.image }}">{{ c.image }}</td>
+                        <td class="whitespace-nowrap">
+                            {% if c.ports and c.ports|length > 0 %}
+                            <div class="flex flex-wrap gap-1 max-w-[200px]">
+                                {% for p in c.ports[:2] %}
+                                <span class="inline-flex items-center rounded-md bg-background border border-border px-1.5 py-0.5 font-mono text-[10px] text-ink-2">{{ p }}</span>
+                                {% endfor %}
+                                {% if c.ports|length > 2 %}
+                                <span class="inline-flex items-center rounded-md bg-background border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted" title="{{ c.ports|join(', ') }}">+{{ c.ports|length - 2 }}</span>
+                                {% endif %}
+                            </div>
+                            {% else %}
+                            <span class="text-muted text-xs">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="whitespace-nowrap">
+                            {% if c.stack %}
+                            <span class="seal seal-info">{{ c.stack }}</span>
+                            {% else %}
+                            <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="flex items-center justify-end gap-1">
+                                {% if c.status == 'running' %}
+                                <button type="button" hx-post="/containers/{{ c.id }}/stop" hx-target="#container-list" hx-swap="innerHTML" title="Parar" class="btn btn-outline btn-sm">Parar</button>
+                                <button type="button" hx-post="/containers/{{ c.id }}/restart" hx-target="#container-list" hx-swap="innerHTML" title="Reiniciar" class="btn btn-outline btn-sm">Reiniciar</button>
+                                <button type="button" hx-post="/containers/{{ c.id }}/pause" hx-target="#container-list" hx-swap="innerHTML" title="Pausar" class="btn btn-ghost btn-sm">Pausar</button>
+                                {% elif c.status == 'paused' %}
+                                <button type="button" hx-post="/containers/{{ c.id }}/unpause" hx-target="#container-list" hx-swap="innerHTML" title="Retomar" class="btn btn-outline btn-sm">Retomar</button>
+                                <button type="button" hx-post="/containers/{{ c.id }}/stop" hx-target="#container-list" hx-swap="innerHTML" title="Parar" class="btn btn-outline btn-sm">Parar</button>
+                                {% else %}
+                                <button type="button" hx-post="/containers/{{ c.id }}/start" hx-target="#container-list" hx-swap="innerHTML" title="Iniciar" class="btn btn-outline btn-sm">Iniciar</button>
+                                {% endif %}
+                                <button type="button" hx-get="/containers/{{ c.id }}/inspect" hx-target="#container-inspect" hx-swap="outerHTML" title="Inspecionar container" class="btn btn-ghost btn-sm">Inspecionar</button>
+                                {% if c.status == 'running' %}
+                                <button type="button" hx-get="/containers/{{ c.id }}/stats" hx-target="#container-stats" hx-swap="outerHTML" title="Métricas em tempo real" class="btn btn-ghost btn-sm">Stats</button>
+                                {% endif %}
+                                <button type="button" hx-get="/containers/{{ c.id }}/compose" hx-target="#container-compose" hx-swap="outerHTML" title="Editar Compose" class="btn btn-ghost btn-sm">Compose</button>
+                                <button type="button" hx-get="/containers/{{ c.id }}/logs" hx-target="#container-logs" hx-swap="outerHTML" title="Logs" class="btn btn-ghost btn-sm">Logs</button>
+                                <button type="button" hx-post="/containers/{{ c.id }}/remove" hx-target="#container-list" hx-swap="innerHTML"
+                                        hx-confirm="Remover o container {{ c.name }}? Esta ação não pode ser desfeita."
+                                        title="Remover" class="btn btn-ghost btn-sm" style="color:var(--destructive)">Remover</button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </form>
 </div>
 {% endif %}

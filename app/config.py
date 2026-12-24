@@ -18,6 +18,12 @@ class Settings(BaseSettings):
     stackpilot_network: str = "stackpilot_net"
     docker_start_command: str = ""
     docker_host: str = ""
+    session_https_only: bool = False
+    session_max_age_seconds: int = 28800
+    login_max_attempts: int = 5
+    login_window_seconds: int = 60
+    allow_privileged_compose: bool = False
+    allow_custom_docker_start_command: bool = False
 
 
 @lru_cache

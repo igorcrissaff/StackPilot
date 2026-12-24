@@ -4,7 +4,9 @@ from pathlib import Path
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
 
+from app.auth import get_csrf_token
 from app.config import get_settings
+from app.services.audit_service import AuditService
 from app.services.compose_service import ComposeService
 from app.services.docker_service import DockerService
 from app.services.dockerhub_service import DockerHubService
@@ -14,11 +16,13 @@ from app.services.metrics_history import MetricsHistoryRepository
 from app.services.metrics_service import MetricsService
 from app.services.metrics_settings import MetricsSettingsStore
 from app.services.task_service import TaskService
+from app.services.user_service import UserService
 
 logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates.env.globals["csrf_token"] = get_csrf_token
 
 
 def _resolve_db_path(configured: Path, fallback_name: str = "stackpilot.db") -> Path:
@@ -83,6 +87,7 @@ def get_compose_service() -> ComposeService:
         stacks_dir=settings.stacks_dir,
         compose_up_timeout=settings.compose_up_timeout_seconds,
         default_network=settings.stackpilot_network,
+        allow_privileged_compose=settings.allow_privileged_compose,
     )
 
 
@@ -92,4 +97,23 @@ def get_task_service(request: Request) -> TaskService:
         svc = TaskService(_resolve_db_path(get_settings().hub_db_path))
         svc.init_db()
         request.app.state.task_service = svc
+    return svc
+
+
+def get_user_service(request: Request) -> UserService:
+    svc = getattr(request.app.state, "user_service", None)
+    if svc is None:
+        cfg = get_settings()
+        svc = UserService(_resolve_db_path(cfg.hub_db_path))
+        svc.ensure_admin(cfg.stackpilot_user, cfg.stackpilot_password)
+        request.app.state.user_service = svc
+    return svc
+
+
+def get_audit_service(request: Request) -> AuditService:
+    svc = getattr(request.app.state, "audit_service", None)
+    if svc is None:
+        svc = AuditService(_resolve_db_path(get_settings().hub_db_path))
+        svc.init_db()
+        request.app.state.audit_service = svc
     return svc

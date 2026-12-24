@@ -31,6 +31,159 @@
         });
 
         /* -------------------------------------------------------------- */
+        /* Tabela de containers (filtros, seleção e ações em lote)        */
+        /* -------------------------------------------------------------- */
+
+        Alpine.data("containerTable", function () {
+            return {
+                statusFilter: "all",
+                stackFilter: "all",
+                search: "",
+                selected: [],
+                visibleCount: 0,
+
+                init() {
+                    this.applyFilters();
+                },
+
+                setStatus(status) {
+                    this.statusFilter = status;
+                    this.applyFilters();
+                },
+
+                getRows() {
+                    return Array.from(this.$el.querySelectorAll("[data-container-row]"));
+                },
+
+                applyFilters() {
+                    var term = (this.search || "").trim().toLowerCase();
+                    var count = 0;
+                    this.getRows().forEach((row) => {
+                        var group = row.getAttribute("data-status-group") || "";
+                        var stack = row.getAttribute("data-stack") || "__none__";
+                        var haystack = row.getAttribute("data-search") || "";
+                        var matchStatus = this.statusFilter === "all" || group === this.statusFilter;
+                        var matchStack = this.stackFilter === "all" || stack === this.stackFilter;
+                        var matchSearch = !term || haystack.indexOf(term) !== -1;
+                        var visible = matchStatus && matchStack && matchSearch;
+                        row.style.display = visible ? "" : "none";
+                        if (visible) {
+                            count += 1;
+                        }
+                    });
+                    this.visibleCount = count;
+                },
+
+                visibleIds() {
+                    return this.getRows()
+                        .filter((row) => row.style.display !== "none")
+                        .map((row) => {
+                            var cb = row.querySelector('input[type="checkbox"][name="container_ids"]');
+                            return cb ? cb.value : "";
+                        })
+                        .filter(Boolean);
+                },
+
+                allVisibleSelected() {
+                    var ids = this.visibleIds();
+                    return ids.length > 0 && ids.every((id) => this.selected.indexOf(id) !== -1);
+                },
+
+                toggleAllVisible(checked) {
+                    var ids = this.visibleIds();
+                    if (checked) {
+                        var set = new Set(this.selected.concat(ids));
+                        this.selected = Array.from(set);
+                    } else {
+                        this.selected = this.selected.filter((id) => ids.indexOf(id) === -1);
+                    }
+                },
+
+                clearSelection() {
+                    this.selected = [];
+                },
+            };
+        });
+
+        /* -------------------------------------------------------------- */
+        /* Painel de inspeção do container                                */
+        /* -------------------------------------------------------------- */
+
+        Alpine.data("containerInspect", function () {
+            return {
+                tab: "overview",
+                showSecrets: false,
+                envFilter: "",
+            };
+        });
+
+        /* -------------------------------------------------------------- */
+        /* Visualizador de logs refinado                                  */
+        /* -------------------------------------------------------------- */
+
+        Alpine.data("logViewer", function (containerId, initialTail, initialTimestamps) {
+            return {
+                containerId: containerId,
+                tail: String(initialTail || 100),
+                timestamps: Boolean(initialTimestamps),
+                query: "",
+                rawText: "",
+                matchText: "",
+
+                init() {
+                    if (this.$refs.logPre) {
+                        this.rawText = this.$refs.logPre.textContent || "";
+                    }
+                },
+
+                reload() {
+                    if (typeof htmx === "undefined") {
+                        return;
+                    }
+                    var url =
+                        "/containers/" +
+                        encodeURIComponent(this.containerId) +
+                        "/logs?tail=" +
+                        encodeURIComponent(this.tail) +
+                        "&timestamps=" +
+                        (this.timestamps ? "true" : "false");
+                    htmx.ajax("GET", url, { target: "#container-logs", swap: "outerHTML" });
+                },
+
+                filterLines() {
+                    if (!this.$refs.logPre) {
+                        return;
+                    }
+                    var term = (this.query || "").trim().toLowerCase();
+                    if (!term) {
+                        this.$refs.logPre.textContent = this.rawText;
+                        this.matchText = "";
+                        return;
+                    }
+                    var lines = this.rawText.split(/\r?\n/);
+                    var matched = lines.filter((line) => line.toLowerCase().indexOf(term) !== -1);
+                    this.$refs.logPre.textContent = matched.length
+                        ? matched.join("\n")
+                        : "Nenhuma linha encontrada para o filtro informado.";
+                    this.matchText = matched.length + " de " + lines.length + " linha(s)";
+                },
+
+                downloadLogs() {
+                    var content = this.rawText || "";
+                    var blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement("a");
+                    a.href = url;
+                    a.download = "container-" + String(this.containerId).slice(0, 12) + ".log";
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                },
+            };
+        });
+
+        /* -------------------------------------------------------------- */
         /* Abas da página Docker (Images / Containers)                    */
         /* -------------------------------------------------------------- */
 
@@ -40,6 +193,51 @@
 
                 setTab(nextTab) {
                     this.tab = nextTab;
+                },
+            };
+        });
+
+        /* -------------------------------------------------------------- */
+        /* Editor de Compose com modos Simples / Avançado / .env         */
+        /* -------------------------------------------------------------- */
+
+        Alpine.data("composeForm", function (initialTab) {
+            return {
+                tab: initialTab === "advanced" ? "advanced" : "simple",
+
+                setTab(nextTab) {
+                    this.tab = nextTab;
+                },
+
+                addRow(kind) {
+                    var template = document.querySelector('#compose-form [data-row-template="' + kind + '"]');
+                    var container = document.querySelector('#compose-form [data-rows="' + kind + '"]');
+                    if (!template || !container) {
+                        return;
+                    }
+                    container.appendChild(template.content.cloneNode(true));
+                    var rows = container.querySelectorAll("[data-row]");
+                    var last = rows[rows.length - 1];
+                    var input = last && last.querySelector("input");
+                    if (input) {
+                        input.focus();
+                    }
+                },
+
+                indent(event) {
+                    if (!event || event.key !== "Tab") {
+                        return;
+                    }
+                    event.preventDefault();
+                    var element = event.target;
+                    var start = element.selectionStart;
+                    var end = element.selectionEnd;
+                    element.value =
+                        element.value.substring(0, start) +
+                        "  " +
+                        element.value.substring(end);
+                    element.selectionStart = start + 2;
+                    element.selectionEnd = start + 2;
                 },
             };
         });

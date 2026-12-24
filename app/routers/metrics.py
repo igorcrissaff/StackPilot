@@ -1,5 +1,6 @@
 import csv
 import io
+import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -18,6 +19,7 @@ from app.services.metrics_history import MetricsHistoryRepository
 from app.services.metrics_service import MetricsService
 from app.services.metrics_settings import DEFAULT_REFRESH_SECONDS, MetricsSettingsStore
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["metrics"])
 
 
@@ -44,8 +46,9 @@ def system_metrics(
         metrics = metrics_svc.collect()
         if collector and metrics:
             collector.record(metrics)
-    except Exception as exc:
-        error = f"Não foi possível coletar métricas: {exc}"
+    except Exception:
+        logger.exception("Falha ao coletar métricas")
+        error = "Não foi possível coletar métricas do servidor."
 
     chart = collector.chart_series(multiplier, interval)
 

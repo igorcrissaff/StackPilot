@@ -1,8 +1,10 @@
-import json
+﻿import json
+import re
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from app.dependencies import (
@@ -17,9 +19,21 @@ from app.services.docker_service import ContainerInfo, DockerUnavailableError
 from app.services.task_service import TaskRecord
 
 
+def _extract_csrf(html: str) -> str:
+    m = re.search(r'<meta name="csrf-token" content="([^"]+)"', html)
+    assert m
+    return m.group(1)
+
+
 def _authed_client():
     client = TestClient(app)
-    client.post("/login", data={"username": "admin", "password": "admin"})
+    login_token = _extract_csrf(client.get("/login").text)
+    client.post(
+        "/login",
+        data={"username": "admin", "password": "admin", "csrf_token": login_token},
+    )
+    settings_resp = client.get("/settings")
+    client.headers["X-CSRF-Token"] = _extract_csrf(settings_resp.text)
     return client
 
 
@@ -453,3 +467,29 @@ def test_containers_pages_require_auth():
         resp = client.get(path, follow_redirects=False)
         assert resp.status_code == 303
         assert resp.headers["location"] == "/login"
+
+
+def test_get_container_compose_renders_yaml_editor_only():
+    mock_compose = MagicMock()
+    mock_compose.get_compose_info.return_value = ComposeInfo(
+        container_id="c_123",
+        container_name="my_web",
+        stack_name="webstack",
+        service_name="web",
+        file_path=Path("/opt/stacks/webstack/compose.yaml"),
+        compose_content="services:\n  web:\n    image: nginx:alpine\n",
+        env_content="PORT=80\n",
+        is_generated=False,
+        exists_on_disk=True,
+    )
+    app.dependency_overrides[get_compose_service] = lambda: mock_compose
+    try:
+        resp = _authed_client().get("/containers/c_123/compose")
+        assert resp.status_code == 200
+        assert "YAML" in resp.text and ".env" in resp.text
+        assert "Simples" not in resp.text
+        assert 'name="compose_content"' in resp.text
+        assert "image: nginx:alpine" in resp.text
+        assert "PORT=80" in resp.text
+    finally:
+        app.dependency_overrides.clear()

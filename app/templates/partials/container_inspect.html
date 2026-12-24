@@ -1,0 +1,249 @@
+{% if error %}
+<div id="container-inspect" class="mt-4 rounded-xl border p-4" style="background:rgba(229,72,77,.06);border-color:rgba(229,72,77,.25)">
+    <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-2 font-semibold text-sm" style="color:var(--destructive)">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            Erro ao inspecionar container
+        </div>
+        <button type="button" data-action="close-panel" data-panel="container-inspect" class="btn btn-outline btn-sm">Fechar</button>
+    </div>
+    <p class="font-mono text-xs whitespace-pre-wrap" style="color:var(--destructive)">{{ error }}</p>
+</div>
+{% elif details %}
+<div id="container-inspect" x-data="containerInspect()" class="mt-4 rounded-xl border border-border bg-white overflow-hidden shadow-card">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-border bg-[#f8f9fc]">
+        <div class="flex items-center gap-2.5 flex-wrap">
+            <div class="p-1.5 rounded-lg" style="background:rgba(30,90,174,.10);color:var(--blue)">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-sm font-bold text-ink">Inspeção · {{ details.name }}</h3>
+                    {% if details.status == 'running' %}
+                    <span class="seal seal-success">running</span>
+                    {% elif details.status == 'paused' %}
+                    <span class="seal seal-warning">paused</span>
+                    {% else %}
+                    <span class="seal seal-neutral">{{ details.status }}</span>
+                    {% endif %}
+                    {% if details.health %}
+                    <span class="seal {% if details.health == 'healthy' %}seal-success{% elif details.health == 'unhealthy' %}seal-error{% else %}seal-warning{% endif %}">{{ details.health }}</span>
+                    {% endif %}
+                </div>
+                <p class="text-[11px] text-muted font-mono mt-0.5 truncate max-w-lg">{{ details.id }}</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="button"
+                    hx-get="/containers/{{ container_id }}/inspect"
+                    hx-target="#container-inspect"
+                    hx-swap="outerHTML"
+                    class="btn btn-outline btn-sm">Atualizar</button>
+            <button type="button" data-action="close-panel" data-panel="container-inspect" class="btn btn-ghost btn-sm">Fechar</button>
+        </div>
+    </div>
+
+    <!-- Abas -->
+    <div class="flex flex-wrap gap-1 px-4 pt-3 border-b border-border bg-white">
+        <button type="button" @click="tab = 'overview'"
+                :class="tab === 'overview' ? 'border-navy text-navy' : 'border-transparent text-muted hover:text-ink'"
+                class="px-3 py-2 text-xs font-semibold border-b-2 transition">Visão geral</button>
+        <button type="button" @click="tab = 'network'"
+                :class="tab === 'network' ? 'border-navy text-navy' : 'border-transparent text-muted hover:text-ink'"
+                class="px-3 py-2 text-xs font-semibold border-b-2 transition">Portas &amp; Redes ({{ details.ports|length + details.networks|length }})</button>
+        <button type="button" @click="tab = 'mounts'"
+                :class="tab === 'mounts' ? 'border-navy text-navy' : 'border-transparent text-muted hover:text-ink'"
+                class="px-3 py-2 text-xs font-semibold border-b-2 transition">Volumes ({{ details.mounts|length }})</button>
+        <button type="button" @click="tab = 'env'"
+                :class="tab === 'env' ? 'border-navy text-navy' : 'border-transparent text-muted hover:text-ink'"
+                class="px-3 py-2 text-xs font-semibold border-b-2 transition">Ambiente ({{ details.env|length }})</button>
+        <button type="button" @click="tab = 'labels'"
+                :class="tab === 'labels' ? 'border-navy text-navy' : 'border-transparent text-muted hover:text-ink'"
+                class="px-3 py-2 text-xs font-semibold border-b-2 transition">Labels ({{ details.labels|length }})</button>
+    </div>
+
+    <div class="p-4">
+        <!-- Visão geral -->
+        <div x-show="tab === 'overview'" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="rounded-lg border border-border bg-background/50 p-3">
+                <span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">Imagem</span>
+                <span class="block text-xs font-mono text-ink mt-1 break-all">{{ details.image or '—' }}</span>
+            </div>
+            <div class="rounded-lg border border-border bg-background/50 p-3">
+                <span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">Política de restart</span>
+                <span class="block text-xs font-semibold text-ink mt-1">{{ details.restart_policy or 'no' }} · reinícios: {{ details.restart_count }}</span>
+            </div>
+            <div class="rounded-lg border border-border bg-background/50 p-3">
+                <span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">Stack / Serviço</span>
+                <span class="block text-xs font-semibold text-ink mt-1">{{ details.stack or '—' }}{% if details.service %} / {{ details.service }}{% endif %}</span>
+            </div>
+            <div class="rounded-lg border border-border bg-background/50 p-3">
+                <span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">Iniciado em</span>
+                <span class="block text-xs font-mono text-ink mt-1">{{ details.started_at or '—' }}</span>
+            </div>
+            <div class="rounded-lg border border-border bg-background/50 p-3">
+                <span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">Exit code / Plataforma</span>
+                <span class="block text-xs font-mono text-ink mt-1">{{ details.exit_code if details.exit_code is not none else '—' }} · {{ details.platform or '—' }}</span>
+            </div>
+            <div class="rounded-lg border border-border bg-background/50 p-3">
+                <span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">Working dir</span>
+                <span class="block text-xs font-mono text-ink mt-1 break-all">{{ details.working_dir or '—' }}</span>
+            </div>
+            <div class="rounded-lg border border-border bg-background/50 p-3 md:col-span-2 lg:col-span-3">
+                <span class="block text-[10px] font-semibold uppercase tracking-wide text-muted">Entrypoint / Cmd</span>
+                <code class="block text-xs font-mono text-ink mt-1 break-all">
+                    {{ (details.entrypoint + details.cmd)|join(' ') if (details.entrypoint or details.cmd) else '—' }}
+                </code>
+            </div>
+        </div>
+
+        <!-- Portas & Redes -->
+        <div x-show="tab === 'network'" x-cloak class="space-y-4">
+            <div>
+                <h4 class="text-xs font-bold text-ink mb-2">Portas publicadas</h4>
+                {% if details.ports %}
+                <div class="flex flex-wrap gap-2">
+                    {% for p in details.ports %}
+                    <span class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/70 px-2.5 py-1.5 font-mono text-xs text-ink">
+                        <span class="w-1.5 h-1.5 rounded-full bg-teal"></span>{{ p.display }}
+                    </span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-xs text-muted">Nenhuma porta publicada no host.</p>
+                {% endif %}
+            </div>
+            <div>
+                <h4 class="text-xs font-bold text-ink mb-2">Redes conectadas</h4>
+                {% if details.networks %}
+                <div class="overflow-x-auto rounded-lg border border-border">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Rede</th>
+                                <th>IP</th>
+                                <th>Gateway</th>
+                                <th>MAC</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for net in details.networks %}
+                            <tr>
+                                <td class="font-semibold text-ink">{{ net.name }}</td>
+                                <td class="font-mono text-xs text-ink-2">{{ net.ip_address or '—' }}</td>
+                                <td class="font-mono text-xs text-ink-2">{{ net.gateway or '—' }}</td>
+                                <td class="font-mono text-xs text-muted">{{ net.mac_address or '—' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-xs text-muted">Nenhuma rede encontrada.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Volumes -->
+        <div x-show="tab === 'mounts'" x-cloak>
+            {% if details.mounts %}
+            <div class="overflow-x-auto rounded-lg border border-border">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Tipo</th>
+                            <th>Origem</th>
+                            <th>Destino</th>
+                            <th>Acesso</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in details.mounts %}
+                        <tr>
+                            <td><span class="seal seal-neutral">{{ m.type }}</span></td>
+                            <td class="font-mono text-xs text-ink-2 break-all">{{ m.source or '—' }}</td>
+                            <td class="font-mono text-xs text-ink break-all">{{ m.destination or '—' }}</td>
+                            <td>
+                                <span class="seal {% if m.rw %}seal-success{% else %}seal-warning{% endif %}">{{ 'RW' if m.rw else 'RO' }}</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-xs text-muted">Nenhum volume ou bind mount configurado.</p>
+            {% endif %}
+        </div>
+
+        <!-- Ambiente -->
+        <div x-show="tab === 'env'" x-cloak class="space-y-2.5">
+            {% if details.env %}
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <input type="text" x-model="envFilter" placeholder="Filtrar variáveis..." class="field max-w-xs !h-8 text-xs">
+                <button type="button" @click="showSecrets = !showSecrets" class="btn btn-outline btn-sm">
+                    <span x-text="showSecrets ? 'Ocultar sensíveis' : 'Revelar sensíveis'">Revelar sensíveis</span>
+                </button>
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-border max-h-72 overflow-y-auto">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Chave</th>
+                            <th>Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in details.env %}
+                        <tr x-show="!envFilter || '{{ (item.key ~ ' ' ~ ('' if item.sensitive else item.value))|lower|replace("'", "") }}'.includes(envFilter.toLowerCase())">
+                            <td class="font-mono text-xs font-semibold text-ink whitespace-nowrap">{{ item.key }}</td>
+                            <td class="font-mono text-xs text-ink-2 break-all">
+                                {% if item.sensitive %}
+                                <span x-show="!showSecrets" class="text-muted">••••••••</span>
+                                <span x-show="showSecrets" x-cloak>{{ item.value }}</span>
+                                {% else %}
+                                {{ item.value }}
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-xs text-muted">Nenhuma variável de ambiente definida.</p>
+            {% endif %}
+        </div>
+
+        <!-- Labels -->
+        <div x-show="tab === 'labels'" x-cloak>
+            {% if details.labels %}
+            <div class="overflow-x-auto rounded-lg border border-border max-h-72 overflow-y-auto">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Chave</th>
+                            <th>Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for k, v in details.labels.items() %}
+                        <tr>
+                            <td class="font-mono text-xs font-semibold text-ink whitespace-nowrap">{{ k }}</td>
+                            <td class="font-mono text-xs text-ink-2 break-all">{{ v }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-xs text-muted">Nenhuma label definida.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}

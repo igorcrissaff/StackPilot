@@ -1,3 +1,4 @@
+import re
 from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
@@ -8,7 +9,9 @@ from app.main import app
 
 def _client():
     c = TestClient(app)
-    c.post("/login", data={"username": "admin", "password": "admin"})
+    html = c.get("/login").text
+    m = re.search(r'<meta name="csrf-token" content="([^"]+)"', html)
+    c.post("/login", data={"username": "admin", "password": "admin", "csrf_token": m.group(1)})
     return c
 
 
