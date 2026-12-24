@@ -9,9 +9,9 @@ Painel de controle leve para servidores domésticos (homelab) em Python, com foc
 - **Interface inspirada no Portainer**: layout moderno com sidebar de navegação escura, cards métricos de visão geral (containers running/stopped, stacks ativas, imagens locais), badges de status com pulso luminoso, barra de ações rápidas e filtro de pesquisa instantâneo.
 - **Gerenciar containers Docker** localmente via socket (`/var/run/docker.sock`): listar, iniciar, parar, reiniciar, remover e ver logs.
 - **Gerenciar imagens Docker**: listar imagens locais, buscar no Docker Hub, baixar/atualizar tags e remover imagens (com confirmação), com cache local em SQLite para reduzir chamadas à API do Docker Hub.
-- **Buscar imagens no Docker Hub e criar stacks pelo painel**: pesquisa de imagens, escolha de tag, geração de um `compose.yaml` inicial e implantação (`docker compose up -d`) direto da interface.
+- **Buscar imagens no Docker Hub e criar stacks pelo painel**: pesquisa de imagens, escolha de tag e criação em modo **Simples** (formulário com imagem, portas, volumes, variáveis de ambiente e restart) ou **Avançado** (editor `compose.yaml`), com implantação (`docker compose up -d`) direto da interface.
 - **Página Docker estilo Docker Desktop** em `/docker`, com abas "Images" (imagens locais, imagens já usadas em stacks e busca no Hub) e "Containers".
-- **Editar Docker Compose de cada container (estilo Dockge)**: visualizar e editar o arquivo `compose.yaml`/`docker-compose.yml` e variáveis `.env`, com validação de sintaxe YAML, geração automática a partir de containers existentes e ação de salvar e implantar (`docker compose up -d`).
+- **Editar Docker Compose de cada container (estilo Dockge)**: visualizar e editar o arquivo `compose.yaml`/`docker-compose.yml` e variáveis `.env` nos modos Simples e Avançado, com validação de sintaxe YAML, geração automática a partir de containers existentes, preservação de chaves avançadas e ação de salvar e implantar (`docker compose up -d`).
 - **Métricas do Host & Histórico**: monitoramento de CPU, memória RAM e disco em tempo real com gráficos históricos persistidos em SQLite e retenção configurável.
 - **Tarefas em Segundo Plano**: página dedicada para acompanhar operações longas (downloads de imagens, deploys de stacks) sem travar a navegação, com polling automático.
 - **Configurações**: página de ajustes (intervalo de métricas, retenção de histórico, etc.).
@@ -34,6 +34,7 @@ app/
 │   ├── settings.py           # Configurações do painel
 │   └── tasks.py              # Tarefas em segundo plano (downloads, deploys)
 ├── services/
+│   ├── compose_form.py        # Formulário Compose não-destrutivo e transição Simples/Avançado
 │   ├── compose_service.py    # Gerenciamento, validação e deploy de compose/stacks (Dockge-style)
 │   ├── docker_service.py     # Wrapper do docker-py com tratamento de erros
 │   ├── dockerhub_service.py  # Cliente da API do Docker Hub (busca e tags)

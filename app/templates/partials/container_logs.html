@@ -12,16 +12,41 @@
     <p class="font-mono text-xs whitespace-pre-wrap" style="color:var(--destructive)">{{ error }}</p>
 </div>
 {% else %}
-<div id="container-logs" class="mt-4 rounded-xl border border-border bg-white overflow-hidden">
-    <div class="flex items-center justify-between px-4 py-2.5 border-b border-border bg-[#f8f9fc]">
-        <div class="flex items-center gap-2.5">
+{% set current_tail = tail if tail is defined else 100 %}
+{% set options = tail_options if tail_options is defined else [100, 250, 500, 1000] %}
+{% set with_ts = timestamps if timestamps is defined else false %}
+{% set total_lines = line_count if line_count is defined else (logs.splitlines()|length if logs else 0) %}
+<div id="container-logs"
+     x-data="logViewer('{{ container_id }}', {{ current_tail }}, {{ 'true' if with_ts else 'false' }})"
+     class="mt-4 rounded-xl border border-border bg-white overflow-hidden shadow-card">
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-border bg-[#f8f9fc]">
+        <div class="flex items-center gap-2.5 flex-wrap">
             <span class="text-xs font-mono text-muted">Log Viewer &gt; <strong class="text-ink">{{ container_id }}</strong></span>
+            <span class="seal seal-neutral">{{ total_lines }} linha(s)</span>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+            <select x-model="tail"
+                    @change="reload()"
+                    class="field !h-7 !w-auto !px-2 text-xs"
+                    aria-label="Quantidade de linhas">
+                {% for opt in options %}
+                <option value="{{ opt }}" {% if opt == current_tail %}selected{% endif %}>Últimas {{ opt }}</option>
+                {% endfor %}
+            </select>
+            <label class="inline-flex items-center gap-1.5 px-2 h-7 rounded-lg border border-border bg-white text-xs text-ink-2 cursor-pointer select-none">
+                <input type="checkbox" x-model="timestamps" @change="reload()" class="rounded border-border text-navy">
+                <span>Timestamps</span>
+            </label>
+            <button type="button" @click="reload()" class="btn btn-outline btn-sm">Atualizar</button>
+            <button type="button" @click="downloadLogs()" class="btn btn-outline btn-sm">Baixar</button>
             <button type="button" data-action="copy" data-copy-target="#log-content" class="btn btn-outline btn-sm">Copiar</button>
             <button type="button" data-action="close-panel" data-panel="container-logs" class="btn btn-ghost btn-sm">Fechar</button>
         </div>
     </div>
-    <pre id="log-content" class="code-output max-h-80 rounded-none">{{ logs if logs else "Nenhum log registrado para este container." }}</pre>
+    <div class="flex items-center gap-2 px-4 py-2 border-b border-border bg-white">
+        <input type="text" x-model="query" @input="filterLines()" placeholder="Filtrar linhas de log..." class="field !h-7 text-xs max-w-sm">
+        <span class="text-[11px] text-muted" x-show="query" x-cloak x-text="matchText"></span>
+    </div>
+    <pre id="log-content" x-ref="logPre" class="code-output max-h-96 rounded-none overflow-auto">{{ logs if logs else "Nenhum log registrado para este container." }}</pre>
 </div>
 {% endif %}

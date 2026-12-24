@@ -1,0 +1,98 @@
+{% if message %}
+<div class="alert alert-success mb-3">
+    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+    </svg>
+    <span>{{ message }}</span>
+</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-error mb-3">
+    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+    </svg>
+    <span>{{ error }}</span>
+</div>
+{% endif %}
+
+{% if users %}
+<div class="overflow-x-auto rounded-xl border border-border">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Usuário</th>
+                <th>Perfil</th>
+                <th>Status</th>
+                <th>Último acesso</th>
+                <th>Criado por</th>
+                <th class="text-right">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr x-data="{ resetOpen: false }">
+                <td>
+                    <div class="flex items-center gap-2.5">
+                        <span class="h-8 w-8 rounded-full bg-side flex items-center justify-center text-[11px] font-bold text-white shrink-0">
+                            {{ u.username[:1]|upper }}
+                        </span>
+                        <div>
+                            <span class="block font-semibold text-ink">{{ u.username }}</span>
+                            {% if u.username == user %}
+                            <span class="text-[10px] text-blue font-semibold">Você</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </td>
+                <td class="whitespace-nowrap">
+                    {% if u.role == 'admin' %}
+                    <span class="seal seal-info">admin</span>
+                    {% elif u.role == 'operator' %}
+                    <span class="seal seal-neutral">operator</span>
+                    {% else %}
+                    <span class="seal seal-neutral">viewer</span>
+                    {% endif %}
+                </td>
+                <td class="whitespace-nowrap">
+                    {% if u.is_active %}
+                    <span class="seal seal-success">Ativo</span>
+                    {% else %}
+                    <span class="seal seal-warning">Inativo</span>
+                    {% endif %}
+                </td>
+                <td class="font-mono text-xs text-muted whitespace-nowrap">
+                    {{ u.last_login_at[:19].replace('T', ' ') ~ ' UTC' if u.last_login_at else 'Nunca' }}
+                </td>
+                <td class="text-xs text-ink-2 whitespace-nowrap">{{ u.created_by }}</td>
+                <td>
+                    <div class="flex flex-col items-end gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" @click="resetOpen = !resetOpen" class="btn btn-outline btn-sm">Senha</button>
+                            <button type="button"
+                                    hx-post="/users/{{ u.id }}/toggle"
+                                    hx-target="#user-list"
+                                    hx-swap="innerHTML"
+                                    class="btn btn-ghost btn-sm"
+                                    {% if u.is_active %}style="color:var(--destructive)"{% endif %}>
+                                {{ 'Desativar' if u.is_active else 'Ativar' }}
+                            </button>
+                        </div>
+                        <form x-show="resetOpen" x-cloak
+                              hx-post="/users/{{ u.id }}/password"
+                              hx-target="#user-list"
+                              hx-swap="innerHTML"
+                              class="flex items-center gap-1.5">
+                            <input type="password" name="new_password" required minlength="8"
+                                   placeholder="Nova senha (8+)" class="field !h-7 !w-40 text-xs">
+                            <button type="submit" class="btn btn-primary btn-sm">Salvar</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="py-10 text-center text-sm text-muted">Nenhum usuário encontrado.</div>
+{% endif %}

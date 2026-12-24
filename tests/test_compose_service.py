@@ -196,10 +196,24 @@ def test_generate_starter_compose():
     data = yaml.safe_load(svc.generate_starter_compose('jellyfin/jellyfin:latest'))
     svc_def = data['services']['jellyfin']
     assert svc_def['image'] == 'jellyfin/jellyfin:latest'
-    assert 'container_name' not in svc_def
+    assert svc_def['container_name'] == 'jellyfin'
+    assert svc_def['ports'] == ['8096:8096']
+    assert svc_def['environment'] == ['TZ=America/Sao_Paulo']
     assert svc_def['networks'] == ['stackpilot_net']
     assert data['networks']['stackpilot_net'] == {'external': True}
     assert svc_def['restart'] == 'unless-stopped'
+
+
+def test_generate_starter_compose_unknown_image_omits_default_ports():
+    svc = ComposeService(docker_service=MagicMock(), default_network='stackpilot_net')
+    data = yaml.safe_load(svc.generate_starter_compose('ghcr.io/org/custom-app:1.0'))
+    svc_def = data['services']['custom-app']
+    assert svc_def['image'] == 'ghcr.io/org/custom-app:1.0'
+    assert svc_def['container_name'] == 'custom-app'
+    assert svc_def['restart'] == 'unless-stopped'
+    assert 'ports' not in svc_def
+    assert svc_def['environment'] == ['TZ=America/Sao_Paulo']
+    assert svc_def['networks'] == ['stackpilot_net']
 
 
 def test_derive_service_name():

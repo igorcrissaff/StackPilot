@@ -1,4 +1,4 @@
-<div id="container-compose" x-data="composeEditor" class="mt-4 rounded-xl border border-border bg-white overflow-hidden shadow-card">
+<div id="container-compose" x-data="composeEditor()" class="mt-4 rounded-xl border border-border bg-white overflow-hidden shadow-card">
     <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-border bg-[#f8f9fc]">
         <div class="flex items-center gap-2.5 flex-wrap">
             <div class="p-1.5 rounded-lg" style="background:rgba(30,90,174,.10);color:var(--blue)">
@@ -60,7 +60,7 @@
         {% endif %}
 
         {% if info or compose_content is defined %}
-        <form hx-post="/containers/{{ container_id }}/compose" hx-target="#container-compose" hx-swap="outerHTML" class="space-y-3">
+        <form id="compose-form" hx-post="/containers/{{ container_id }}/compose" hx-target="#container-compose" hx-swap="outerHTML" class="space-y-3">
             <div class="flex items-center gap-1 border-b border-border text-xs">
                 <button type="button" @click="setTab('yaml')"
                         :class="tab === 'yaml' ? 'border-blue text-ink' : 'border-transparent text-muted hover:text-ink'"
@@ -68,7 +68,7 @@
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                     </svg>
-                    compose.yaml
+                    YAML
                 </button>
                 <button type="button" @click="setTab('env')"
                         :class="tab === 'env' ? 'border-blue text-ink' : 'border-transparent text-muted hover:text-ink'"
@@ -86,7 +86,7 @@
                     <span>Tab para indentar</span>
                 </div>
                 <textarea name="compose_content" id="compose_content" rows="16" spellcheck="false" autocapitalize="off" autocomplete="off"
-                          @keydown.tab.prevent="indent($event)" class="textarea-code" required>{{ info.compose_content if info else compose_content }}</textarea>
+                          @keydown.tab.prevent="indent($event)" class="textarea-code" required>{{ compose_content }}</textarea>
             </div>
 
             <div x-show="tab === 'env'" x-cloak class="space-y-1.5">
@@ -96,7 +96,7 @@
                 </div>
                 <textarea name="env_content" id="env_content" rows="16" spellcheck="false" autocapitalize="off" autocomplete="off"
                           placeholder="# Configurações de ambiente&#10;PORT=8080&#10;DEBUG=false"
-                          @keydown.tab.prevent="indent($event)" class="textarea-code">{{ (info.env_content if info else env_content) or '' }}</textarea>
+                          @keydown.tab.prevent="indent($event)" class="textarea-code">{{ env_content or '' }}</textarea>
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">

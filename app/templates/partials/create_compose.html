@@ -1,9 +1,9 @@
-<div class="rounded-xl border border-border bg-white shadow-card">
+<div id="compose-creator" x-data="composeEditor()" class="rounded-xl border border-border bg-white shadow-card">
     <div class="px-5 py-3 border-b border-border flex items-center justify-between gap-2">
         <h2 class="text-[12px] font-bold uppercase tracking-[0.06em] text-ink-2">Nova stack a partir da imagem</h2>
         <span class="font-mono text-[11px] text-blue truncate">{{ image }}</span>
     </div>
-    <form hx-post="/docker/create" hx-target="#image-detail" hx-swap="innerHTML" class="p-5 space-y-3">
+    <form id="compose-form" hx-post="/docker/create" hx-target="#image-detail" hx-swap="innerHTML" class="p-5 space-y-3">
         <input type="hidden" name="image" value="{{ image }}">
 
         {% if error %}
@@ -20,14 +20,38 @@
             <input id="stack-name" type="text" name="stack_name" value="{{ stack_name }}" placeholder="minha-stack" class="field">
         </div>
 
-        <div>
-            <label for="compose-content" class="field-label">compose.yaml</label>
-            <textarea id="compose-content" name="compose_content" rows="14" spellcheck="false" class="textarea-code">{{ compose_content }}</textarea>
+        <div class="flex items-center gap-1 border-b border-border text-xs">
+            <button type="button" @click="setTab('yaml')"
+                    :class="tab === 'yaml' ? 'border-blue text-ink' : 'border-transparent text-muted hover:text-ink'"
+                    class="px-3.5 py-2 font-semibold border-b-2 flex items-center gap-1.5 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                YAML
+            </button>
+            <button type="button" @click="setTab('env')"
+                    :class="tab === 'env' ? 'border-blue text-ink' : 'border-transparent text-muted hover:text-ink'"
+                    class="px-3.5 py-2 font-semibold border-b-2 flex items-center gap-1.5 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                </svg>
+                .env
+            </button>
         </div>
 
-        <div>
+        <div x-show="tab === 'yaml'" class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px] text-muted px-1">
+                <span class="font-mono">Sintaxe YAML · indentação de 2 espaços</span>
+                <span>Tab para indentar</span>
+            </div>
+            <textarea id="compose-content" name="compose_content" rows="16" spellcheck="false" autocapitalize="off" autocomplete="off"
+                      @keydown.tab.prevent="indent($event)" class="textarea-code" required>{{ compose_content }}</textarea>
+        </div>
+
+        <div x-show="tab === 'env'" x-cloak class="space-y-1.5">
             <label for="env-content" class="field-label">.env (opcional)</label>
-            <textarea id="env-content" name="env_content" rows="4" spellcheck="false" placeholder="CHAVE=valor" class="textarea-code">{{ env_content or "" }}</textarea>
+            <textarea id="env-content" name="env_content" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off"
+                      placeholder="CHAVE=valor" @keydown.tab.prevent="indent($event)" class="textarea-code">{{ env_content or "" }}</textarea>
         </div>
 
         <div class="flex items-center justify-end gap-2 pt-1">

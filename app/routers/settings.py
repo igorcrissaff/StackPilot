@@ -3,7 +3,7 @@ import json
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app.auth import require_auth
+from app.auth import require_auth, require_csrf
 from app.config import get_settings
 from app.dependencies import (
     get_docker_service,
@@ -18,7 +18,7 @@ from app.services.metrics_settings import (
     MetricsSettingsStore,
 )
 
-router = APIRouter(tags=["settings"])
+router = APIRouter(tags=["settings"], dependencies=[Depends(require_csrf)])
 
 
 def _current_interval(store: MetricsSettingsStore) -> int:
@@ -59,7 +59,8 @@ def start_docker_from_settings(
 ):
     settings = get_settings()
     custom_cmd = getattr(settings, "docker_start_command", "")
-    success, msg = docker_svc.start_daemon(custom_cmd=custom_cmd)
+    allow_arbitrary = getattr(settings, "allow_custom_docker_start_command", False)
+    success, msg = docker_svc.start_daemon(custom_cmd=custom_cmd, allow_arbitrary_cmd=allow_arbitrary)
     docker_online = docker_svc.is_available()
     return templates.TemplateResponse(
         request,

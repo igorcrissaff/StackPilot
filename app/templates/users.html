@@ -1,0 +1,60 @@
+{% extends "panel_base.html" %}
+{% set active_page = 'users' %}
+{% set page_title = 'Usuários & Acesso' %}
+{% set page_sub = 'Gerencie contas, perfis e credenciais do painel' %}
+{% block panel_content %}
+<main class="max-w-5xl w-full mx-auto space-y-5 view-enter">
+    <section class="rounded-xl border border-border bg-white p-5 sm:p-6 shadow-card">
+        <div class="mb-4 pb-3 border-b border-border">
+            <h2 class="text-[15.5px] font-bold text-ink">Registrar novo usuário</h2>
+            <p class="text-[12px] text-muted">Crie contas individuais para rastrear autoria de tarefas e eventos de auditoria.</p>
+        </div>
+
+        <form hx-post="/users"
+              hx-target="#user-list"
+              hx-swap="innerHTML"
+              @htmx:after-request="if ($event.detail.successful) { $el.reset(); }"
+              class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <div>
+                <label for="new-username" class="field-label">Usuário</label>
+                <input id="new-username" type="text" name="username" required minlength="3" maxlength="32"
+                       placeholder="ex.: maria.silva" class="field" autocomplete="off">
+            </div>
+            <div>
+                <label for="new-password" class="field-label">Senha (mín. 8 caracteres)</label>
+                <input id="new-password" type="password" name="password" required minlength="8"
+                       placeholder="••••••••" class="field" autocomplete="new-password">
+            </div>
+            <div>
+                <label for="new-role" class="field-label">Perfil</label>
+                <select id="new-role" name="role" class="field">
+                    <option value="operator" selected>Operador</option>
+                    <option value="admin">Administrador</option>
+                    <option value="viewer">Visualizador</option>
+                </select>
+            </div>
+            <div>
+                <button type="submit" class="btn btn-primary w-full">Registrar usuário</button>
+            </div>
+        </form>
+    </section>
+
+    <section class="rounded-xl border border-border bg-white p-5 sm:p-6 shadow-card">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-border">
+            <div>
+                <h2 class="text-[15.5px] font-bold text-ink">Contas cadastradas</h2>
+                <p class="text-[12px] text-muted">Ative, desative ou redefina a senha dos usuários do painel.</p>
+            </div>
+            <button type="button"
+                    hx-get="/users/list"
+                    hx-target="#user-list"
+                    hx-swap="innerHTML"
+                    class="btn btn-outline btn-sm">Atualizar</button>
+        </div>
+
+        <div id="user-list">
+            {% include "partials/user_list.html" %}
+        </div>
+    </section>
+</main>
+{% endblock %}

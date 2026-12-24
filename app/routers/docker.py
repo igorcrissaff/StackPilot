@@ -1,10 +1,12 @@
 import json
+import re
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from app.auth import require_auth
+from app.auth import require_auth, require_csrf
 from app.dependencies import (
+    get_audit_service,
     get_compose_service,
     get_docker_service,
     get_dockerhub_service,
@@ -12,6 +14,7 @@ from app.dependencies import (
     get_task_service,
     templates,
 )
+from app.services.audit_service import AuditService
 from app.services.compose_service import ComposeService
 from app.services.docker_service import (
     DockerService,
@@ -26,9 +29,11 @@ from app.services.dockerhub_service import (
     InvalidImageReferenceError,
 )
 from app.services.hub_cache import HubCache
-from app.services.task_service import TaskService, task_started_headers
+from app.services.task_service import TaskService, enqueue_with_author, task_started_headers
 
-router = APIRouter(tags=["docker"])
+router = APIRouter(tags=["docker"], dependencies=[Depends(require_csrf)])
+
+_IMAGE_REF_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._/@:-]{0,255}$")
 
 
 def _load_images(docker_svc: DockerService, hub_cache: HubCache):
@@ -158,11 +163,25 @@ async def remove_image(
     docker_svc: DockerService = Depends(get_docker_service),
     hub_cache: HubCache = Depends(get_hub_cache),
     task_svc: TaskService = Depends(get_task_service),
+    audit_svc: AuditService = Depends(get_audit_service),
 ):
     ref = image.strip()
-    record = task_svc.enqueue(
+    if not _IMAGE_REF_RE.match(ref):
+        return _render_images(request, docker_svc, hub_cache, error="Referência de imagem inválida.")
+    record = enqueue_with_author(
+        task_svc,
         f"Remover imagem {ref}",
         lambda: docker_svc.remove_image(ref, force=force),
+        author=user,
+    )
+    audit_svc.record(
+        category="activity",
+        action="image.remove",
+        actor=user,
+        target=ref,
+        status="success",
+        ip_address=request.client.host if request.client and request.client.host else "",
+        details=f"Remoção de imagem {'forçada' if force else 'padrão'}",
     )
     message = f"Remoção da imagem {ref} iniciada em segundo plano."
     return _render_images(
@@ -183,11 +202,25 @@ async def pull_image(
     docker_svc: DockerService = Depends(get_docker_service),
     hub_cache: HubCache = Depends(get_hub_cache),
     task_svc: TaskService = Depends(get_task_service),
+    audit_svc: AuditService = Depends(get_audit_service),
 ):
     ref = image.strip()
-    record = task_svc.enqueue(
+    if not _IMAGE_REF_RE.match(ref):
+        return _render_images(request, docker_svc, hub_cache, error="Referência de imagem inválida.")
+    record = enqueue_with_author(
+        task_svc,
         f"Pull da imagem {ref}",
         lambda: docker_svc.pull_image(ref),
+        author=user,
+    )
+    audit_svc.record(
+        category="activity",
+        action="image.pull",
+        actor=user,
+        target=ref,
+        status="success",
+        ip_address=request.client.host if request.client and request.client.host else "",
+        details="Pull de imagem iniciado em segundo plano",
     )
     message = f"Pull da imagem {ref} iniciado em segundo plano."
     return _render_images(
@@ -252,25 +285,42 @@ def compose_editor(
     compose_svc: ComposeService = Depends(get_compose_service),
 ):
     image_ref = image.strip()
-    compose_content = ""
     stack_name = ""
+    compose_content = ""
     error = None
     if image_ref:
         compose_content = compose_svc.generate_starter_compose(image_ref)
         stack_name = compose_svc.derive_service_name(image_ref)
     else:
         error = "Informe uma imagem para gerar o Compose."
+    return _render_create_editor(
+        request,
+        compose_content=compose_content,
+        env_content=None,
+        stack_name=stack_name,
+        image=image_ref,
+        error=error,
+    )
+
+
+def _render_create_editor(
+    request: Request,
+    *,
+    compose_content: str,
+    env_content: str | None,
+    stack_name: str,
+    image: str,
+    error: str | None,
+):
     return templates.TemplateResponse(
         request,
         "partials/create_compose.html",
         {
-            "image": image_ref,
+            "image": image,
             "stack_name": stack_name,
             "compose_content": compose_content,
-            "env_content": None,
+            "env_content": env_content,
             "error": error,
-            "success": None,
-            "output": None,
         },
     )
 
@@ -285,8 +335,19 @@ def create_stack(
     user: str = Depends(require_auth),
     compose_svc: ComposeService = Depends(get_compose_service),
     hub_cache: HubCache = Depends(get_hub_cache),
+    audit_svc: AuditService = Depends(get_audit_service),
 ):
     ok, message = compose_svc.create_stack(stack_name, compose_content, env_content)
+    ip = request.client.host if request.client and request.client.host else ""
+    audit_svc.record(
+        category="activity",
+        action="stack.create",
+        actor=user,
+        target=stack_name,
+        status="success" if ok else "failed",
+        ip_address=ip,
+        details=f"Imagem: {image or 'YAML customizado'}",
+    )
     if ok:
         for used in compose_svc.extract_images(compose_content):
             hub_cache.record_used_image(used, stack_name)
@@ -295,16 +356,11 @@ def create_stack(
             "partials/create_result.html",
             {"message": message, "stack_name": stack_name},
         )
-    return templates.TemplateResponse(
+    return _render_create_editor(
         request,
-        "partials/create_compose.html",
-        {
-            "image": image,
-            "stack_name": stack_name,
-            "compose_content": compose_content,
-            "env_content": env_content,
-            "error": message,
-            "success": None,
-            "output": None,
-        },
+        compose_content=compose_content,
+        env_content=env_content,
+        stack_name=stack_name,
+        image=image,
+        error=message,
     )

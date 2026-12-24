@@ -19,6 +19,7 @@ class TaskRecord:
     created_at: str
     finished_at: str | None = None
     retryable: bool = False
+    author: str = "system"
 
 
 def task_started_headers(record: TaskRecord) -> dict[str, str]:
@@ -33,6 +34,18 @@ def task_started_headers(record: TaskRecord) -> dict[str, str]:
             }
         )
     }
+
+
+def enqueue_with_author(
+    task_svc: Any,
+    title: str,
+    fn: Callable[[], Any],
+    author: str = "system",
+) -> TaskRecord:
+    try:
+        return task_svc.enqueue(title, fn, author=author)
+    except TypeError:
+        return task_svc.enqueue(title, fn)
 
 
 class TaskService:
@@ -56,10 +69,14 @@ class TaskService:
                     title TEXT NOT NULL,
                     status TEXT NOT NULL,
                     created_at TEXT NOT NULL,
-                    finished_at TEXT
+                    finished_at TEXT,
+                    author TEXT NOT NULL DEFAULT 'system'
                 )
                 """
             )
+            cols = {row["name"] for row in conn.execute("PRAGMA table_info(tasks)").fetchall()}
+            if "author" not in cols:
+                conn.execute("ALTER TABLE tasks ADD COLUMN author TEXT NOT NULL DEFAULT 'system'")
             conn.commit()
 
     def mark_interrupted_tasks(self) -> int:
@@ -75,8 +92,8 @@ class TaskService:
     def _insert_task(self, record: TaskRecord) -> None:
         with self._connect() as conn:
             conn.execute(
-                "INSERT INTO tasks (id, title, status, created_at, finished_at) VALUES (?, ?, ?, ?, ?)",
-                (record.id, record.title, record.status, record.created_at, record.finished_at),
+                "INSERT INTO tasks (id, title, status, created_at, finished_at, author) VALUES (?, ?, ?, ?, ?, ?)",
+                (record.id, record.title, record.status, record.created_at, record.finished_at, record.author),
             )
             conn.commit()
 
@@ -89,14 +106,16 @@ class TaskService:
             )
             conn.commit()
 
-    def enqueue(self, title: str, fn: Callable[[], Any]) -> TaskRecord:
+    def enqueue(self, title: str, fn: Callable[[], Any], author: str = "system") -> TaskRecord:
         self.init_db()
+        clean_author = (author or "system").strip() or "system"
         record = TaskRecord(
             id=str(uuid.uuid4()),
             title=title,
             status="running",
             created_at=datetime.now(timezone.utc).isoformat(),
             finished_at=None,
+            author=clean_author,
         )
         self._insert_task(record)
         self._retryable[record.id] = (title, fn)
@@ -120,13 +139,13 @@ class TaskService:
         task.add_done_callback(self._background_tasks.discard)
         return record
 
-    def retry(self, task_id: str) -> TaskRecord | None:
+    def retry(self, task_id: str, author: str = "system") -> TaskRecord | None:
         entry = self._retryable.get(task_id)
         if entry is None or self._task_status(task_id) != "failed":
             return None
         self._retryable.pop(task_id, None)
         title, fn = entry
-        return self.enqueue(title, fn)
+        return self.enqueue(title, fn, author=author)
 
     def _task_status(self, task_id: str) -> str | None:
         with self._connect() as conn:
@@ -139,7 +158,7 @@ class TaskService:
         self.init_db()
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT id, title, status, created_at, finished_at FROM tasks ORDER BY created_at DESC LIMIT ?",
+                "SELECT id, title, status, created_at, finished_at, author FROM tasks ORDER BY created_at DESC LIMIT ?",
                 (limit,),
             ).fetchall()
         return [
@@ -150,6 +169,7 @@ class TaskService:
                 created_at=row["created_at"],
                 finished_at=row["finished_at"],
                 retryable=row["status"] == "failed" and row["id"] in self._retryable,
+                author=str(row["author"] or "system"),
             )
             for row in rows
         ]
