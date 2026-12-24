@@ -20,6 +20,12 @@ from app.services.docker_service import (
     DockerService,
     DockerUnavailableError,
 )
+from app.services.task_actions import (
+    build_bulk_action,
+    build_compose_deploy,
+    build_container_action,
+    make_action_spec,
+)
 from app.services.task_service import TaskService, enqueue_with_author, task_started_headers
 
 logger = logging.getLogger(__name__)
@@ -157,23 +163,12 @@ async def bulk_container_action(
             error = "Selecione ao menos um container para executar a ação em lote."
         else:
             label = _CONTAINER_ACTION_LABELS[action]
-
-            def _run_bulk(ids=tuple(valid_ids), act=action) -> str:
-                failures = []
-                for cid in ids:
-                    try:
-                        docker_svc.container_action(cid, act)
-                    except Exception as exc:
-                        failures.append(f"{cid[:12]}: {exc}")
-                if failures:
-                    raise RuntimeError("Falhas na ação em lote: " + "; ".join(failures))
-                return f"{len(ids)} container(s) processado(s)."
-
             record = enqueue_with_author(
                 task_svc,
                 f"{label} {len(valid_ids)} container(s)",
-                _run_bulk,
+                build_bulk_action(docker_svc, valid_ids, action),
                 author=user,
+                action=make_action_spec("container.bulk", action=action, ids=list(valid_ids)),
             )
             audit_svc.record(
                 category="activity",
@@ -282,21 +277,17 @@ async def save_or_deploy_container_compose(
 
     if action == "deploy":
 
-        def _deploy() -> str:
-            ok, msg = compose_svc.deploy_compose(
-                container_id=cid,
-                compose_content=compose_content,
-                env_content=env_content,
-            )
-            if not ok:
-                raise RuntimeError(msg)
-            return msg
-
         record = enqueue_with_author(
             task_svc,
             f"Implantar stack do container {cid[:12]}",
-            _deploy,
+            build_compose_deploy(compose_svc, cid, compose_content, env_content),
             author=user,
+            action=make_action_spec(
+                "compose.deploy",
+                container_id=cid,
+                compose_content=compose_content,
+                env_content=env_content,
+            ),
         )
         audit_svc.record(
             category="activity",
@@ -387,8 +378,9 @@ async def container_action(
         record = enqueue_with_author(
             task_svc,
             f"{label} container {cid[:12]}",
-            lambda: docker_svc.container_action(cid, action),
+            build_container_action(docker_svc, cid, action),
             author=user,
+            action=make_action_spec("container.action", container_id=cid, action=action),
         )
         audit_svc.record(
             category="activity",

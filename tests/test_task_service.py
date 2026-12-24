@@ -170,3 +170,62 @@ def test_running_task_not_marked_retryable(tmp_path):
 
     tasks = svc.list_tasks()
     assert tasks[0].retryable is False
+
+
+def test_retry_persisted_failed_task_after_restart(tmp_path):
+    async def _run():
+        db_path = tmp_path / "stackpilot.db"
+        svc = TaskService(db_path)
+        svc.init_db()
+        calls = []
+        spec = {"type": "image.pull", "params": {"ref": "bad/image"}}
+
+        def failing_work():
+            calls.append("run")
+            raise RuntimeError("boom")
+
+        original = svc.enqueue("Pull da imagem bad/image", failing_work, action=spec)
+        await asyncio.sleep(0.05)
+
+        restarted = TaskService(db_path)
+        restarted.init_db()
+        tasks = restarted.list_tasks()
+        assert tasks[0].status == "failed"
+        assert tasks[0].retryable is True
+
+        def resolve(received_spec):
+            assert received_spec == spec
+
+            def retried_work():
+                calls.append("retry")
+
+            return retried_work
+
+        new_record = restarted.retry(original.id, resolve=resolve)
+        assert new_record is not None
+        assert new_record.id != original.id
+        assert new_record.title == "Pull da imagem bad/image"
+
+        await asyncio.sleep(0.05)
+        assert calls == ["run", "retry"]
+        assert len(restarted.list_tasks()) == 2
+        assert restarted.list_tasks()[0].status == "completed"
+
+    asyncio.run(_run())
+
+
+def test_retry_failed_task_without_action_spec_is_not_retryable(tmp_path):
+    svc = TaskService(tmp_path / "stackpilot.db")
+    svc.init_db()
+    svc._insert_task(
+        TaskRecord(
+            id="t-old",
+            title="Falha antiga",
+            status="failed",
+            created_at="2026-12-16T12:00:00+00:00",
+        )
+    )
+
+    tasks = svc.list_tasks()
+    assert tasks[0].retryable is False
+    assert svc.retry("t-old", resolve=lambda spec: lambda: None) is None

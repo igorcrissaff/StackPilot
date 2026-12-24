@@ -141,7 +141,7 @@
           </div>
           <h3 class="text-lg font-bold text-ink">Gerenciamento de Containers</h3>
           <p class="mt-2 text-sm leading-relaxed text-ink2">
-            Liste, inicie, pare, reinicie, remova e acompanhe logs via <code class="rounded bg-background px-1.5 py-0.5 text-blue font-mono text-[12px]">/var/run/docker.sock</code> com filtro instantâneo.
+            Liste, inicie, pare, reinicie, pause, remova (em lote ou individualmente), veja logs, inspecione detalhes, acompanhe estatísticas e abra portas publicadas como links clicáveis via <code class="rounded bg-background px-1.5 py-0.5 text-blue font-mono text-[12px]">/var/run/docker.sock</code>.
           </p>
         </div>
 
@@ -161,7 +161,7 @@
           </div>
           <h3 class="text-lg font-bold text-ink">Editor Docker Compose</h3>
           <p class="mt-2 text-sm leading-relaxed text-ink2">
-            Edite arquivos <code class="rounded bg-background px-1.5 py-0.5 text-amber-600 font-mono text-[12px]">compose.yaml</code> e variáveis <code class="rounded bg-background px-1.5 py-0.5 text-amber-600 font-mono text-[12px]">.env</code> com validação de sintaxe YAML e deploy imediato.
+            Crie e edite stacks nos modos <strong>Simples</strong> (formulário) e <strong>Avançado</strong> (<code class="rounded bg-background px-1.5 py-0.5 text-amber-600 font-mono text-[12px]">compose.yaml</code>) com variáveis <code class="rounded bg-background px-1.5 py-0.5 text-amber-600 font-mono text-[12px]">.env</code>, validação de sintaxe/segurança e deploy imediato.
           </p>
         </div>
 
@@ -181,7 +181,7 @@
           </div>
           <h3 class="text-lg font-bold text-ink">Métricas do Host &amp; Histórico</h3>
           <p class="mt-2 text-sm leading-relaxed text-ink2">
-            Monitore CPU, memória RAM e disco em tempo real com gráficos históricos em SQLite e retenção configurável nas configurações.
+            Monitore CPU, memória RAM, swap, disco e load em tempo real com gráficos históricos em SQLite, retenção configurável e exportação CSV.
           </p>
         </div>
 
@@ -191,7 +191,17 @@
           </div>
           <h3 class="text-lg font-bold text-ink">Tarefas em Segundo Plano</h3>
           <p class="mt-2 text-sm leading-relaxed text-ink2">
-            Acompanhe downloads de imagens e operações longas disparadas pelo painel sem travar a navegação, com atualização automática.
+            Acompanhe downloads de imagens, deploys e ações em lote sem travar a navegação, com atualização automática e reexecução de tarefas falhas.
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-border bg-white p-6 shadow-card transition hover:shadow-card-hover">
+          <div class="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-blue/10 text-blue">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4z"/></svg>
+          </div>
+          <h3 class="text-lg font-bold text-ink">Segurança &amp; Auditoria</h3>
+          <p class="mt-2 text-sm leading-relaxed text-ink2">
+            Perfis de usuário (admin/operator/viewer), hash PBKDF2, proteção CSRF, rate limiting no login, headers de segurança e log de auditoria filtrável.
           </p>
         </div>
       </div>
@@ -206,8 +216,8 @@
         </p>
         <ul class="mt-6 space-y-3 text-sm text-ink2">
           <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-blue"></span>Backend assíncrono em FastAPI + Pydantic Settings</li>
-          <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-blue"></span>Cache local em SQLite para buscas do Docker Hub</li>
-          <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-blue"></span>Autenticação simples de administrador via cookie assinado</li>
+          <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-blue"></span>SQLite local para cache Docker Hub, métricas, usuários, tarefas e auditoria</li>
+          <li class="flex items-center gap-2.5"><span class="h-1.5 w-1.5 rounded-full bg-blue"></span>Autenticação multiusuário com perfis, CSRF, rate limiting e log de auditoria</li>
         </ul>
       </div>
     </section>

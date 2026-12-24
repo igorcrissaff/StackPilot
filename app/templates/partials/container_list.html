@@ -191,9 +191,22 @@
                         <td class="font-mono text-[12px] text-ink-2 max-w-[220px] truncate" title="{{ c.image }}">{{ c.image }}</td>
                         <td class="whitespace-nowrap">
                             {% if c.ports and c.ports|length > 0 %}
-                            <div class="flex flex-wrap gap-1 max-w-[200px]">
+                            {% set req_host = request.url.hostname if request is defined and request.url else 'localhost' %}
+                            <div class="flex flex-wrap gap-1 max-w-[230px]">
                                 {% for p in c.ports[:2] %}
+                                {% set access_url = port_access_url(p, req_host) if c.status == 'running' else None %}
+                                {% if access_url %}
+                                <a href="{{ access_url }}" target="_blank" rel="noopener noreferrer"
+                                   title="Abrir {{ access_url }}"
+                                   class="inline-flex items-center gap-1 rounded-md bg-[rgba(30,90,174,.08)] border border-blue/25 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-blue hover:bg-[rgba(30,90,174,.16)] transition">
+                                    <span>{{ p }}</span>
+                                    <svg class="w-2.5 h-2.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                                    </svg>
+                                </a>
+                                {% else %}
                                 <span class="inline-flex items-center rounded-md bg-background border border-border px-1.5 py-0.5 font-mono text-[10px] text-ink-2">{{ p }}</span>
+                                {% endif %}
                                 {% endfor %}
                                 {% if c.ports|length > 2 %}
                                 <span class="inline-flex items-center rounded-md bg-background border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted" title="{{ c.ports|join(', ') }}">+{{ c.ports|length - 2 }}</span>

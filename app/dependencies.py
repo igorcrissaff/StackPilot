@@ -8,7 +8,7 @@ from app.auth import get_csrf_token
 from app.config import get_settings
 from app.services.audit_service import AuditService
 from app.services.compose_service import ComposeService
-from app.services.docker_service import DockerService
+from app.services.docker_service import DockerService, build_port_access_url
 from app.services.dockerhub_service import DockerHubService
 from app.services.hub_cache import HubCache
 from app.services.metrics_collector import MetricsCollector
@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.globals["csrf_token"] = get_csrf_token
+templates.env.globals["port_access_url"] = build_port_access_url
 
 
 def _resolve_db_path(configured: Path, fallback_name: str = "stackpilot.db") -> Path:
