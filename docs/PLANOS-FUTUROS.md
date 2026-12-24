@@ -11,7 +11,7 @@
 - Hoje o painel foca em containers individuais e edição de compose por container; uma visão agregada de stacks melhoraria a experiência Dockge-like.
 
 ### 2. Modo escuro (dark mode) no painel
-- Toggle claro/escuro persistido em cookie/localStorage, alinhado ao `PADRAO-VISUAL-INTERFACES.md`.
+- Toggle claro/escuro persistido em cookie/localStorage, alinhado ao padrão visual do painel.
 - Tailwind já suporta `dark:` variants; falta o toggle e a persistência.
 
 ### 3. Alertas de métricas
@@ -46,8 +46,9 @@
 - Suporte a hosts Docker remotos via SSH ou agente leve.
 - **Trade-off:** Quebra o anti-goal atual de "single-node"; requer repensar auth, cache e métricas.
 
-### 9. RBAC e multi-usuário
-- Perfis (admin/viewer), permissões granulares, auditoria.
+### 9. Evolução de RBAC e multi-usuário
+- Já entregue: usuários em SQLite, perfis `admin`/`operator`/`viewer`, gerenciamento de usuários (admin), hash PBKDF2 e log de auditoria.
+- Pendente: permissões granulares por rota/UI para `operator` e `viewer` (ex.: viewer somente leitura, operator sem acesso a configurações/segurança), troca de senha pelo próprio usuário e retenção/exportação do log de auditoria.
 - **Trade-off:** Aumenta complexidade; só faz sentido se o projeto for adotado por times.
 
 ### 10. Empacotamento e distribuição
@@ -60,6 +61,6 @@
 
 **Short term:** Compose stack listing page; dark mode toggle; metrics threshold alerts; Compose file backup/restore.
 **Mid term:** Documented REST API with token auth; optional Traefik reintegration; external push notifications (ntfy/webhook/email).
-**Long term / exploratory:** Multi-server management (SSH/agent); RBAC & multi-user; official packaging & distribution.
+**Long term / exploratory:** Multi-server management (SSH/agent); granular RBAC & self-service password (multi-user + audit already delivered); official packaging & distribution.
 
 > All items are **candidates** and subject to prioritization and community feedback.

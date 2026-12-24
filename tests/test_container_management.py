@@ -364,3 +364,43 @@ def test_pause_and_unpause_routes_enqueue_tasks():
         assert stub.calls == ["Pausar container abc123", "Retomar container abc123"]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_build_port_access_url_cases():
+    from app.services.docker_service import build_port_access_url
+
+    assert build_port_access_url("8080→80/tcp", "painel.local") == "http://painel.local:8080"
+    assert build_port_access_url("127.0.0.1:8443→443/tcp", "painel.local") == "https://127.0.0.1:8443"
+    assert build_port_access_url("192.168.1.10:3000→3000/tcp", "painel.local") == "http://192.168.1.10:3000"
+    assert build_port_access_url("53→53/udp", "painel.local") is None
+    assert build_port_access_url("invalid", "painel.local") is None
+
+
+def test_containers_list_renders_active_port_links_only_when_running():
+    mock_docker = MagicMock()
+    mock_docker.list_containers.return_value = [
+        ContainerInfo(
+            id="c-run",
+            short_id="c-run",
+            name="web-run",
+            image="nginx",
+            status="running",
+            ports=["8080→80/tcp"],
+        ),
+        ContainerInfo(
+            id="c-stop",
+            short_id="c-stop",
+            name="web-stop",
+            image="nginx",
+            status="exited",
+            ports=["9090→80/tcp"],
+        ),
+    ]
+    app.dependency_overrides[get_docker_service] = lambda: mock_docker
+    try:
+        resp = _authed_client().get("/containers/list")
+        assert resp.status_code == 200
+        assert 'href="http://testserver:8080"' in resp.text
+        assert 'href="http://testserver:9090"' not in resp.text
+    finally:
+        app.dependency_overrides.clear()

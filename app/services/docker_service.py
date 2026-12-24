@@ -153,6 +153,44 @@ def _as_list(value) -> list:
     return value if isinstance(value, list) else []
 
 
+def build_port_access_url(port_display: str, request_host: str | None = None) -> str | None:
+    """Constrói URL http/https para uma porta TCP publicada no formato '[ip:]host→container/proto'."""
+    if not port_display or "→" not in port_display:
+        return None
+    left, right = port_display.split("→", 1)
+    if "/" in right:
+        c_port, proto = right.split("/", 1)
+    else:
+        c_port, proto = right, "tcp"
+    if proto.strip().lower() != "tcp":
+        return None
+
+    left = left.strip()
+    if not left:
+        return None
+    if ":" in left:
+        bind_ip, h_port = left.rsplit(":", 1)
+        bind_ip = bind_ip.strip().strip("[]")
+    else:
+        bind_ip, h_port = "", left
+
+    h_port = h_port.strip()
+    if not h_port.isdigit():
+        return None
+
+    fallback_host = (request_host or "localhost").strip() or "localhost"
+    if not bind_ip or bind_ip in ("0.0.0.0", "::"):
+        target_host = fallback_host
+    else:
+        target_host = bind_ip
+
+    if ":" in target_host and not target_host.startswith("["):
+        target_host = f"[{target_host}]"
+
+    scheme = "https" if h_port in ("443", "8443") or c_port.strip() in ("443", "8443") else "http"
+    return f"{scheme}://{target_host}:{h_port}"
+
+
 def _extract_ports(attrs: dict) -> list[PortMapping]:
     network_settings = _as_dict(attrs.get("NetworkSettings"))
     raw_ports = _as_dict(network_settings.get("Ports"))

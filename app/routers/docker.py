@@ -29,6 +29,7 @@ from app.services.dockerhub_service import (
     InvalidImageReferenceError,
 )
 from app.services.hub_cache import HubCache
+from app.services.task_actions import build_image_pull, build_image_remove, make_action_spec
 from app.services.task_service import TaskService, enqueue_with_author, task_started_headers
 
 router = APIRouter(tags=["docker"], dependencies=[Depends(require_csrf)])
@@ -171,8 +172,9 @@ async def remove_image(
     record = enqueue_with_author(
         task_svc,
         f"Remover imagem {ref}",
-        lambda: docker_svc.remove_image(ref, force=force),
+        build_image_remove(docker_svc, ref, force),
         author=user,
+        action=make_action_spec("image.remove", ref=ref, force=force),
     )
     audit_svc.record(
         category="activity",
@@ -210,8 +212,9 @@ async def pull_image(
     record = enqueue_with_author(
         task_svc,
         f"Pull da imagem {ref}",
-        lambda: docker_svc.pull_image(ref),
+        build_image_pull(docker_svc, ref),
         author=user,
+        action=make_action_spec("image.pull", ref=ref),
     )
     audit_svc.record(
         category="activity",

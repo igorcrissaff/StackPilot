@@ -4,12 +4,15 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from app.auth import require_auth, require_csrf
 from app.dependencies import (
     get_audit_service,
+    get_compose_service,
     get_docker_service,
     get_task_service,
     templates,
 )
 from app.services.audit_service import AuditService
+from app.services.compose_service import ComposeService
 from app.services.docker_service import DockerService
+from app.services.task_actions import resolve_task_action
 from app.services.task_service import TaskService, task_started_headers
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -54,12 +57,18 @@ async def retry_task(
     task_id: str,
     user: str = Depends(require_auth),
     task_svc: TaskService = Depends(get_task_service),
+    docker_svc: DockerService = Depends(get_docker_service),
+    compose_svc: ComposeService = Depends(get_compose_service),
     audit_svc: AuditService = Depends(get_audit_service),
 ):
+    resolve = lambda spec: resolve_task_action(spec, docker_svc, compose_svc)
     try:
-        record = task_svc.retry(task_id, author=user)
+        record = task_svc.retry(task_id, author=user, resolve=resolve)
     except TypeError:
-        record = task_svc.retry(task_id)
+        try:
+            record = task_svc.retry(task_id, author=user)
+        except TypeError:
+            record = task_svc.retry(task_id)
     if record is not None:
         ip = request.client.host if request.client and request.client.host else ""
         audit_svc.record(

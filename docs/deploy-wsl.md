@@ -1,6 +1,6 @@
 # Deploy nativo em WSL2
 
-Roda o StackPilot como processo Python nativo numa distro WSL2, com acesso direto ao Docker Engine da mesma distro. Instalação limpa: stacks antigas não são migradas.
+Roda o Peer como processo Python nativo numa distro WSL2, com acesso direto ao Docker Engine da mesma distro. Instalação limpa: stacks antigas não são migradas.
 
 ## Pré-requisitos
 - Windows 11 + WSL2.
@@ -32,14 +32,14 @@ Reabra a distro e rode o script de novo. Ele instala `docker-ce` + plugin `docke
 
 > Saia e entre na distro após o script para o grupo `docker` valer.
 
-## 2. Instalar o StackPilot
+## 2. Instalar o Peer
 ```bash
 ./deploy/install-stackpilot.sh
 ```
 Cria `.venv` com Python 3.14, instala as dependências, gera `.env` a partir de `.env.wsl.example` e registra e ativa o serviço `systemd`. Para usar o fallback de Python: `PY_VERSION=3.13 ./deploy/install-stackpilot.sh`.
 
 ## 3. Acessar
-- App: `http://localhost:8000` (login de `.env`).
+- App: `http://localhost:8000` (login de `.env`). No primeiro start, `STACKPILOT_USER`/`STACKPILOT_PASSWORD` criam o admin inicial; depois, gerencie usuários em `/users`.
 
 > Antes de expor na LAN, edite `.env` (defina `STACKPILOT_PASSWORD` e um `SECRET_KEY` forte) e rode `systemctl restart stackpilot`. O instalador avisa se os padrões continuarem.
 
